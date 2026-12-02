@@ -75,6 +75,14 @@ mod imp {
         #[template_child]
         pub _loading_spinner: TemplateChild<adw::Spinner>,
         #[template_child]
+        pub _stack: TemplateChild<gtk::Stack>,
+        /// Shown in place of the video when it cannot be drawn.
+        #[template_child]
+        pub _video_error: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub _video_error_detail: TemplateChild<gtk::Label>,
+        pub video_failed: Cell<bool>,
+        #[template_child]
         pub _resume_box: TemplateChild<gtk::Box>,
         #[template_child]
         pub _resume_label: TemplateChild<gtk::Label>,
@@ -195,8 +203,26 @@ impl PlayerView {
                 let imp = view.imp();
                 // The surface has to exist before mpv opens a video.
                 imp._frame.realize();
-                let _ = imp.renderer.set(VideoRenderer::attach(&imp._frame, mpv));
+                let on_error = glib::clone!(
+                    #[weak]
+                    view,
+                    move |err: &str| view.show_video_error(err)
+                );
+                let _ = imp
+                    .renderer
+                    .set(VideoRenderer::attach(&imp._frame, mpv, on_error));
             }
+        ));
+        // What is asked or shown in the middle of the video goes first.
+        imp._resume_box.connect_visible_notify(glib::clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |_| view.update_video_error()
+        ));
+        imp._loading_spinner.connect_visible_notify(glib::clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |_| view.update_video_error()
         ));
 
         let controls = MediaControls::new(player, true);
@@ -766,6 +792,29 @@ impl PlayerView {
         let size = gtk::graphene::Size::new(width, height);
         imp._subtitle_picture
             .set_paintable(snapshot.to_paintable(Some(&size)).as_ref());
+    }
+
+    // No picture
+
+    /// Tells in place of the video that it cannot be drawn, and why: the
+    /// sound plays on, and a black page alone does not say what is wrong.
+    fn show_video_error(&self, err: &str) {
+        let imp = self.imp();
+        imp._video_error_detail.set_label(err);
+        imp.video_failed.set(true);
+        self.update_video_error();
+    }
+
+    fn update_video_error(&self) {
+        let imp = self.imp();
+        let show = imp.video_failed.get()
+            && !imp._resume_box.is_visible()
+            && !imp._loading_spinner.is_visible();
+        if show {
+            imp._stack.set_visible_child(&*imp._video_error);
+        } else {
+            imp._stack.set_visible_child(&*imp._frame);
+        }
     }
 
     // Player events

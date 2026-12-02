@@ -37,6 +37,55 @@ template $player_view : Adw.Bin {
           GLArea _frame {
             hexpand: true;
           }
+
+          // In place of the video when it cannot be drawn.
+          Box _video_error {
+            orientation: vertical;
+            spacing: 12;
+            halign: center;
+            valign: center;
+            margin-start: 24;
+            margin-end: 24;
+
+            styles [
+              "on-video",
+            ]
+
+            Image {
+              icon-name: "dialog-warning-symbolic";
+              pixel-size: 64;
+              margin-bottom: 12;
+            }
+
+            Label {
+              label: _("The video cannot be shown");
+              wrap: true;
+              justify: center;
+
+              styles [
+                "title-2",
+              ]
+            }
+
+            Label {
+              label: _("The graphics driver gave Girens no OpenGL to draw the video with, so only the sound plays. Updating the system, or the graphics drivers of Flatpak, may solve this.");
+              wrap: true;
+              justify: center;
+              max-width-chars: 50;
+            }
+
+            Label _video_error_detail {
+              wrap: true;
+              justify: center;
+              max-width-chars: 50;
+              selectable: true;
+
+              styles [
+                "caption",
+                "dimmed",
+              ]
+            }
+          }
         }
 
         [overlay]

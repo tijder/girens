@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: girens\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 18:46+0100\n"
+"POT-Creation-Date: 2026-12-02 22:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Girens"
 msgstr ""
 
-#: data/nl.g4d.Girens.desktop.in:3
+#: data/nl.g4d.Girens.desktop.in:3 src/window/mod.rs:832
 msgid "Play the movies, shows and music of your Plex or Ister server"
 msgstr ""
 
@@ -90,8 +90,8 @@ msgstr ""
 msgid "Available offline"
 msgstr ""
 
-#: data/ui/discover_view.blp:20 data/ui/player_view.blp:215
-#: src/views/player_view.rs:894
+#: data/ui/discover_view.blp:20 data/ui/player_view.blp:323
+#: src/views/player_view.rs:1045
 msgid "Continue watching"
 msgstr ""
 
@@ -139,8 +139,8 @@ msgstr ""
 msgid "Accounts"
 msgstr ""
 
-#: data/ui/login_view.blp:33 data/ui/login_view.blp:49
-#: data/ui/login_view.blp:80 data/ui/login_view.blp:127
+#: data/ui/login_view.blp:33 data/ui/login_view.blp:56
+#: data/ui/login_view.blp:87 data/ui/login_view.blp:141
 #: src/views/login_view.rs:303
 msgid "Sign in"
 msgstr ""
@@ -149,63 +149,63 @@ msgstr ""
 msgid "Plex"
 msgstr ""
 
-#: data/ui/login_view.blp:43
+#: data/ui/login_view.blp:50
 msgid "Sign in on plex.tv"
 msgstr ""
 
-#: data/ui/login_view.blp:44
+#: data/ui/login_view.blp:51
 msgid "Opens your browser; also for accounts with two-factor authentication"
 msgstr ""
 
-#: data/ui/login_view.blp:58
+#: data/ui/login_view.blp:65
 msgid "Username and password"
 msgstr ""
 
-#: data/ui/login_view.blp:61 data/ui/profile_dialog.blp:26
+#: data/ui/login_view.blp:68 data/ui/profile_dialog.blp:26
 msgid "Username"
 msgstr ""
 
-#: data/ui/login_view.blp:66
+#: data/ui/login_view.blp:73
 msgid "Password"
 msgstr ""
 
-#: data/ui/login_view.blp:70
+#: data/ui/login_view.blp:77
 msgid "Verification code, for two-factor authentication"
 msgstr ""
 
-#: data/ui/login_view.blp:87
+#: data/ui/login_view.blp:94
 msgid "Server address and token"
 msgstr ""
 
-#: data/ui/login_view.blp:88
+#: data/ui/login_view.blp:95
 msgid "Without a plex.tv account"
 msgstr ""
 
-#: data/ui/login_view.blp:91
+#: data/ui/login_view.blp:98
 msgid "The URL to the Plex server with the port number"
 msgstr ""
 
-#: data/ui/login_view.blp:96
+#: data/ui/login_view.blp:103
 msgid "Token"
 msgstr ""
 
-#: data/ui/login_view.blp:105
+#: data/ui/login_view.blp:112
 msgid "Connect"
 msgstr ""
 
-#: data/ui/login_view.blp:113
+#: data/ui/login_view.blp:120
 msgid "Ister"
 msgstr ""
 
-#: data/ui/login_view.blp:116
+#: data/ui/login_view.blp:130
 msgid "The address of the Ister server"
 msgstr ""
 
-#: data/ui/login_view.blp:121
+#: data/ui/login_view.blp:135
 msgid "Sign in to an Ister server"
 msgstr ""
 
-#: data/ui/login_view.blp:122 src/views/login_view.rs:380
+#: data/ui/login_view.blp:136 src/views/login_view.rs:380
 msgid "Opens your browser to sign in"
 msgstr ""
 
@@ -221,7 +221,7 @@ msgstr ""
 msgid "Toggle Sidebar"
 msgstr ""
 
-#: data/ui/main_window.blp:74 src/window/navigation.rs:242
+#: data/ui/main_window.blp:74 src/window/navigation.rs:249
 msgid "Search"
 msgstr ""
 
@@ -233,7 +233,7 @@ msgid "Sync"
 msgstr ""
 
 #: data/ui/main_window.blp:88 src/views/sidebar_box.rs:164
-#: src/views/sidebar_box.rs:197 src/window/navigation.rs:241
+#: src/views/sidebar_box.rs:197 src/window/navigation.rs:248
 msgid "Downloads"
 msgstr ""
 
@@ -245,15 +245,15 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-#: data/ui/main_window.blp:179 src/views/preferences.rs:102
+#: data/ui/main_window.blp:191 src/views/preferences.rs:102
 msgid "Preferences"
 msgstr ""
 
-#: data/ui/main_window.blp:185
+#: data/ui/main_window.blp:197
 msgid "Shortcuts"
 msgstr ""
 
-#: data/ui/main_window.blp:191
+#: data/ui/main_window.blp:203
 msgid "About Girens"
 msgstr ""
 
@@ -301,47 +301,63 @@ msgstr ""
 msgid "Repeat"
 msgstr ""
 
-#: data/ui/player_view.blp:101
+#: data/ui/player_view.blp:61
+msgid "The video cannot be shown"
+msgstr ""
+
+#: data/ui/player_view.blp:71
+msgid ""
+"The graphics driver gave Girens no OpenGL to draw the video with, so only "
+"the sound plays. Updating the system, or the graphics drivers of Flatpak, "
+"may solve this."
+msgstr ""
+
+#: data/ui/player_view.blp:153 src/views/cover_box.rs:326
+#: src/window/playback.rs:166
+msgid "Start from the beginning"
+msgstr ""
+
+#: data/ui/player_view.blp:209
 msgid "Keep watching"
 msgstr ""
 
-#: data/ui/player_view.blp:110
+#: data/ui/player_view.blp:218
 msgid "Play now"
 msgstr ""
 
-#: data/ui/player_view.blp:160 src/views/section_view.rs:25
+#: data/ui/player_view.blp:268 src/views/section_view.rs:25
 msgid "Title"
 msgstr ""
 
-#: data/ui/player_view.blp:165
+#: data/ui/player_view.blp:273
 msgid "Release date"
 msgstr ""
 
-#: data/ui/player_view.blp:170
+#: data/ui/player_view.blp:278
 msgid "Genre"
 msgstr ""
 
-#: data/ui/player_view.blp:175 src/views/section_view.rs:31
+#: data/ui/player_view.blp:283 src/views/section_view.rs:31
 msgid "Duration"
 msgstr ""
 
-#: data/ui/player_view.blp:180
+#: data/ui/player_view.blp:288
 msgid "Description"
 msgstr ""
 
-#: data/ui/player_view.blp:193
+#: data/ui/player_view.blp:301
 msgid "Version"
 msgstr ""
 
-#: data/ui/player_view.blp:197
+#: data/ui/player_view.blp:305
 msgid "Audio "
 msgstr ""
 
-#: data/ui/player_view.blp:200
+#: data/ui/player_view.blp:308
 msgid "Subtitle "
 msgstr ""
 
-#: data/ui/player_view.blp:203 src/views/player_view.rs:408
+#: data/ui/player_view.blp:311 src/views/player_view.rs:501
 msgid "Speed"
 msgstr ""
 
@@ -623,31 +639,31 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
-#: src/player/mod.rs:444
+#: src/player/mod.rs:473
 msgid "Nothing to play"
 msgstr ""
 
-#: src/player/mod.rs:452
+#: src/player/mod.rs:484
 msgid "Could not create a play queue"
 msgstr ""
 
-#: src/player/mod.rs:492
+#: src/player/mod.rs:525
 msgid "Plays next"
 msgstr ""
 
-#: src/player/mod.rs:494
+#: src/player/mod.rs:527
 msgid "Added to the play queue"
 msgstr ""
 
-#: src/player/mod.rs:498
+#: src/player/mod.rs:531
 msgid "Could not add to the play queue"
 msgstr ""
 
-#: src/player/mod.rs:690
+#: src/player/mod.rs:723
 msgid "Could not shuffle the play queue"
 msgstr ""
 
-#: src/player/mod.rs:923 src/player/mod.rs:1274
+#: src/player/mod.rs:989 src/player/mod.rs:1346
 msgid "Could not start playback"
 msgstr ""
 
@@ -682,7 +698,7 @@ msgstr ""
 msgid "Track {}"
 msgstr ""
 
-#: src/session.rs:616 src/views/player_view.rs:564
+#: src/session.rs:616 src/views/player_view.rs:657
 #, rust-format
 msgid "Chapter {}"
 msgstr ""
@@ -778,7 +794,8 @@ msgstr ""
 msgid "Pause"
 msgstr ""
 
-#: src/views/album_view.rs:189 src/window/playback.rs:120
+#: src/views/album_view.rs:189 src/views/player_view.rs:900
+#: src/window/playback.rs:167
 msgid "Resume"
 msgstr ""
 
@@ -798,10 +815,6 @@ msgstr ""
 
 #: src/views/cover_box.rs:295
 msgid "Go to show view"
-msgstr ""
-
-#: src/views/cover_box.rs:326 src/window/playback.rs:119
-msgid "Start from the beginning"
 msgstr ""
 
 #: src/views/downloads_view.rs:69
@@ -854,32 +867,32 @@ msgstr ""
 msgid "The photo has no picture"
 msgstr ""
 
-#: src/views/player_view.rs:406
+#: src/views/player_view.rs:499
 msgid "Audio"
 msgstr ""
 
-#: src/views/player_view.rs:407
+#: src/views/player_view.rs:500
 msgid "Subtitle"
 msgstr ""
 
-#: src/views/player_view.rs:464
+#: src/views/player_view.rs:557
 msgid "Skip intro"
 msgstr ""
 
-#: src/views/player_view.rs:529
+#: src/views/player_view.rs:622
 #, rust-format
 msgid "Next in {0} s: {1}"
 msgstr ""
 
-#: src/views/player_view.rs:815
+#: src/views/player_view.rs:966
 msgid "None"
 msgstr ""
 
-#: src/views/player_view.rs:892
+#: src/views/player_view.rs:1043
 msgid "More of this season"
 msgstr ""
 
-#: src/views/player_view.rs:967
+#: src/views/player_view.rs:1118
 #, rust-format
 msgid "Speed {}×"
 msgstr ""
@@ -1031,7 +1044,7 @@ msgid "Media height"
 msgstr ""
 
 #: src/views/section_view.rs:427 src/views/sidebar_box.rs:158
-#: src/window/navigation.rs:240
+#: src/window/navigation.rs:247
 msgid "Playlists"
 msgstr ""
 
@@ -1053,7 +1066,7 @@ msgstr[1] ""
 msgid "Player"
 msgstr ""
 
-#: src/views/sidebar_box.rs:156 src/window/navigation.rs:239
+#: src/views/sidebar_box.rs:156 src/window/navigation.rs:246
 msgid "Home"
 msgstr ""
 
@@ -1174,22 +1187,16 @@ msgstr ""
 msgid "No Ister server was found at {}."
 msgstr ""
 
-#: src/window/mod.rs:359
+#: src/window/mod.rs:369
 msgid "This item is on a server that is not in use"
 msgstr ""
 
-#: src/window/mod.rs:819
-msgid ""
-"A Plex GTK client for playing movies, TV shows and music from your Plex "
-"library."
-msgstr ""
-
 #. Translators put their names here.
-#: src/window/mod.rs:824
+#: src/window/mod.rs:837
 msgid "translator-credits"
 msgstr ""
 
-#: src/window/mod.rs:827
+#: src/window/mod.rs:840
 msgid "Help with translating"
 msgstr ""
 
@@ -1201,18 +1208,18 @@ msgstr ""
 
 #. / instead.
 
-#: src/window/mod.rs:860
+#: src/window/mod.rs:873
 msgid "Waiting for you to sign in in the browser…"
 msgstr ""
 
-#: src/window/navigation.rs:243
+#: src/window/navigation.rs:250
 msgid "Photo"
 msgstr ""
 
-#: src/window/playback.rs:79
+#: src/window/playback.rs:82
 msgid "This is not available without a connection to the server"
 msgstr ""
 
-#: src/window/playback.rs:116
+#: src/window/playback.rs:163
 msgid "Do you want to resume watching or start from the beginning?"
 msgstr ""

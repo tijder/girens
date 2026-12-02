@@ -99,6 +99,9 @@ struct Inner {
     gl: RefCell<Option<GlState>>,
     mpv: Arc<Mpv>,
     frames_rendered: Cell<u64>,
+    /// Told once why there is no picture, for the user to read.
+    on_error: Box<dyn Fn(&str)>,
+    error_reported: Cell<bool>,
 }
 
 /// Draws the video of one mpv instance into one `GtkGLArea`.
@@ -111,12 +114,18 @@ impl VideoRenderer {
     /// Connects `mpv` (which must have been created with `vo=libmpv`) to
     /// `area`. Rendering starts when the area is realized and stops when it is
     /// unrealized; the returned value only needs to be kept for inspection.
-    pub fn attach(area: &gtk::GLArea, mpv: Arc<Mpv>) -> Self {
+    ///
+    /// When the video cannot be drawn, for one without an OpenGL context for
+    /// the area, `on_error` is called with the reason: once, as mpv goes on
+    /// playing the sound and the user has to be told why nothing is seen.
+    pub fn attach(area: &gtk::GLArea, mpv: Arc<Mpv>, on_error: impl Fn(&str) + 'static) -> Self {
         let inner = Rc::new(Inner {
             area: area.clone(),
             gl: RefCell::new(None),
             mpv,
             frames_rendered: Cell::new(0),
+            on_error: Box::new(on_error),
+            error_reported: Cell::new(false),
         });
 
         // mpv draws every frame itself; GTK must not redraw on its own or
@@ -129,7 +138,7 @@ impl VideoRenderer {
         area.connect_realize(move |_| {
             if let Some(inner) = weak.upgrade() {
                 if let Err(err) = inner.realize() {
-                    log::warn!("Could not set up video rendering: {err}");
+                    inner.fail("Could not set up video rendering", &err);
                 }
             }
         });
@@ -159,7 +168,7 @@ impl VideoRenderer {
 
         if area.is_realized() {
             if let Err(err) = inner.realize() {
-                log::warn!("Could not set up video rendering: {err}");
+                inner.fail("Could not set up video rendering", &err);
             }
         }
 
@@ -173,6 +182,16 @@ impl VideoRenderer {
 }
 
 impl Inner {
+    /// Logs why there is no picture and tells the page, the first time.
+    fn fail(&self, what: &str, err: &str) {
+        if self.error_reported.replace(true) {
+            log::debug!("{what}: {err}");
+            return;
+        }
+        log::warn!("{what}: {err}");
+        (self.on_error)(err);
+    }
+
     fn realize(&self) -> Result<(), String> {
         if self.gl.borrow().is_some() {
             return Ok(());
@@ -180,6 +199,12 @@ impl Inner {
         self.area.make_current();
         if let Some(err) = self.area.error() {
             return Err(err.to_string());
+        }
+        // `GIRENS_DEBUG_NO_VIDEO=<reason>` fails here, to see what is shown
+        // on a system that gives no OpenGL.
+        #[cfg(debug_assertions)]
+        if let Ok(reason) = std::env::var("GIRENS_DEBUG_NO_VIDEO") {
+            return Err(reason);
         }
 
         let resolver = Rc::new(GlResolver::for_current_context()?);
@@ -257,7 +282,7 @@ impl Inner {
             .render::<Rc<GlResolver>>(framebuffer, width, height, true)
         {
             Ok(()) => self.frames_rendered.set(self.frames_rendered.get() + 1),
-            Err(err) => log::warn!("mpv could not render a frame: {err}"),
+            Err(err) => self.fail("mpv could not render a frame", &err.to_string()),
         }
     }
 }
