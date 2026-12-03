@@ -69,6 +69,9 @@ modules:
       - -Ddvbin=disabled
       - -Ddvdnav=disabled
       - -Dlibarchive=disabled
+      # FFmpeg is built without it, so mpv would link the one of the SDK, of
+      # another FFmpeg. mpv exits when that one is older at run time.
+      - -Dlibavdevice=disabled
       - -Dshaderc=disabled
       - -Dvulkan=disabled
       # What Girens cannot do without: fail here rather than at run time.
