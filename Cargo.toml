@@ -23,7 +23,7 @@ girens-plex = { path = "crates/girens-plex" }
 gtk = { package = "gtk4", version = "0.11", features = ["v4_16"] }
 glib = { version = "0.22", features = ["log"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_6"] }
-gettext-rs = { version = "0.8", features = ["gettext-system"] }
+gettext-rs = { version = "0.9", features = ["gettext-system"] }
 libmpv2 = { version = "7", features = ["render"] }
 libloading = "0.9"
 log = "0.4"

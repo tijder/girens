@@ -203,7 +203,7 @@ pub async fn revoke(http: &reqwest::Client, provider: &Provider, refresh: &str) 
 
 fn random_text(bytes: usize) -> Result<String> {
     let mut buffer = vec![0u8; bytes];
-    getrandom::getrandom(&mut buffer)
+    getrandom::fill(&mut buffer)
         .map_err(|err| Error::Server(format!("no random numbers: {err}")))?;
     Ok(URL_SAFE_NO_PAD.encode(buffer))
 }
