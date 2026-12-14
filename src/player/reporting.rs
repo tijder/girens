@@ -4,6 +4,7 @@
 use girens_model::model::ItemKind;
 use girens_model::PlaybackState;
 use gtk::glib;
+use gtk::prelude::*;
 
 use super::{Inner, Playing};
 use crate::runtime;
@@ -18,13 +19,34 @@ impl Inner {
     }
 
     pub(super) fn send_timeline(&self, playing: &Playing, playback: PlaybackState) {
+        if !playing.reports {
+            return;
+        }
         let session_state = Session::current();
         // Progress is reported for the queue entry, with the duration of what
         // is actually playing.
         let mut item = playing.item.clone();
         item.duration = playing.loading.duration.or(item.duration);
+        // As new as it can be while it plays: who plays along steers by it.
+        let (seconds, sampled) = match playback {
+            PlaybackState::Playing => self.exact_position(),
+            _ => None,
+        }
+        .unwrap_or((playing.position, playing.position_at));
         // Servers count from the start of the file.
-        let position = ((playing.position + playing.base) * 1000.0) as u64;
+        let position = ((seconds + playing.base) * 1000.0) as u64;
+        let report = {
+            let state = self.state.borrow();
+            girens_ister::remote::Report {
+                volume: Some(self.settings.int("volume-level")),
+                repeat: Some(match (state.repeat, state.repeat_all) {
+                    (true, _) => girens_ister::remote::Repeat::One,
+                    (false, true) => girens_ister::remote::Repeat::All,
+                    (false, false) => girens_ister::remote::Repeat::None,
+                }),
+                sampled: Some(sampled),
+            }
+        };
 
         // An offline copy of a video remembers the position itself, for
         // when the server cannot be asked.
@@ -48,7 +70,7 @@ impl Inner {
         glib::spawn_future_local(async move {
             let result = runtime::run(async move {
                 server
-                    .update_timeline(&item, position, playback, session.as_deref())
+                    .update_timeline(&item, position, playback, session.as_deref(), &report)
                     .await
             })
             .await;

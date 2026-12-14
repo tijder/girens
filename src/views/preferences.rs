@@ -16,6 +16,12 @@ const RESOLUTIONS: [(&str, &str); 4] = [
 ];
 
 pub fn present(parent: &impl IsA<gtk::Widget>) {
+    present_page(parent, None);
+}
+
+/// Opens the preferences at the page with this name (`devices` or
+/// `sharing`), or at the first.
+pub fn present_page(parent: &impl IsA<gtk::Widget>, page_name: Option<&str>) {
     let settings = gio::Settings::new(config::APP_ID);
 
     let music_clips = adw::SwitchRow::builder()
@@ -95,7 +101,10 @@ pub fn present(parent: &impl IsA<gtk::Widget>) {
         .build();
     profiles.add(&ask_profile);
 
-    let page = adw::PreferencesPage::new();
+    let page = adw::PreferencesPage::builder()
+        .title(gettext("General"))
+        .icon_name("preferences-system-symbolic")
+        .build();
     page.add(&playback);
     page.add(&profiles);
     let dialog = adw::PreferencesDialog::builder()
@@ -104,5 +113,13 @@ pub fn present(parent: &impl IsA<gtk::Widget>) {
         .content_height(520)
         .build();
     dialog.add(&page);
+    // With a server that has them: the devices of the user, and who may
+    // see and control what plays.
+    for page in super::remote::preferences_pages() {
+        dialog.add(&page);
+    }
+    if let Some(name) = page_name {
+        dialog.set_visible_page_name(name);
+    }
     dialog.present(Some(parent));
 }

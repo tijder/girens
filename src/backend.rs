@@ -18,6 +18,9 @@ pub enum Feature {
     Downloads,
     /// Choosing the resolution to convert a video to.
     TranscodeResolution,
+    /// Seeing what plays on other players, controlling them and playing
+    /// along with them.
+    Remote,
 }
 
 /// How to play an item.
@@ -80,6 +83,14 @@ impl From<IsterServer> for Server {
 }
 
 impl Server {
+    /// The Plex server this is, if it is one.
+    pub fn as_plex(&self) -> Option<&PlexServer> {
+        match self {
+            Server::Plex(server) => Some(server),
+            Server::Ister(_) => None,
+        }
+    }
+
     pub fn as_ister(&self) -> Option<&IsterServer> {
         match self {
             Server::Ister(server) => Some(server),
@@ -89,10 +100,14 @@ impl Server {
 
     pub fn supports(&self, feature: Feature) -> bool {
         match (self, feature) {
+            // Any player can ask a Plex server for commands.
+            (Server::Plex(_), Feature::Remote) => true,
             (Server::Plex(_), _) => true,
             // Ister decides itself what it converts to.
             (Server::Ister(_), Feature::TranscodeResolution) => false,
             (Server::Ister(_), Feature::Downloads) => true,
+            // Only a player the server can tell from others.
+            (Server::Ister(server), Feature::Remote) => server.device_id().is_some(),
         }
     }
 
@@ -366,8 +381,16 @@ impl Server {
         position: u64,
         state: PlaybackState,
         session: Option<&str>,
+        report: &girens_ister::remote::Report,
     ) -> Result<()> {
-        each!(self, server => server.update_timeline(item, position, state, session).await)
+        match self {
+            Server::Plex(server) => server.update_timeline(item, position, state, session).await,
+            Server::Ister(server) => {
+                server
+                    .update_timeline(item, position, state, session, report)
+                    .await
+            }
+        }
     }
 
     // Play queues

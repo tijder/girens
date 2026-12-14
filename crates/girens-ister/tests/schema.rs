@@ -142,7 +142,10 @@ fn every_document_fits_the_schema() {
                 OperationDefinition::Mutation(mutation) => {
                     checker.check(&mutation.selection_set, "Mutation")
                 }
-                _ => panic!("{text}\nis neither a query nor a mutation"),
+                OperationDefinition::Subscription(subscription) => {
+                    checker.check(&subscription.selection_set, "Subscription")
+                }
+                OperationDefinition::SelectionSet(_) => panic!("{text}\nnames no operation"),
             }
             used += 1;
         }

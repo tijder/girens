@@ -100,6 +100,8 @@ mod imp {
         pub _sync_image: TemplateChild<gtk::Image>,
         #[template_child]
         pub _download_button: TemplateChild<gtk::MenuButton>,
+        #[template_child]
+        pub _remote_button: TemplateChild<gtk::MenuButton>,
 
         #[template_child]
         pub _menu_popover: TemplateChild<gtk::Popover>,
@@ -180,6 +182,7 @@ mod imp {
                 _sync_button: TemplateChild::default(),
                 _sync_image: TemplateChild::default(),
                 _download_button: TemplateChild::default(),
+                _remote_button: TemplateChild::default(),
                 _menu_popover: TemplateChild::default(),
                 _about_button: TemplateChild::default(),
                 _shortcuts_button: TemplateChild::default(),
@@ -271,6 +274,10 @@ mod imp {
                     #[weak]
                     window,
                     async move {
+                        // Before the player forgets what it plays.
+                        if let Some(link) = crate::remote::Link::current() {
+                            link.farewell().await;
+                        }
                         player.shutdown().await;
                         window.close();
                     }
@@ -788,6 +795,7 @@ impl PlexWindow {
     pub fn debug_open(&self, dialog: &str) {
         match dialog {
             "preferences" => views::preferences::present(self),
+            "devices" | "sharing" => views::preferences::present_page(self, Some(dialog)),
             "shortcuts" => self.show_shortcuts(),
             "about" => self.show_about(),
             "accounts" => self.show_accounts(),
@@ -949,6 +957,9 @@ impl PlexWindow {
         });
         add("add-to-playlist-by-id", |window, key| {
             views::playlist_dialog::present(window, key)
+        });
+        add("play-on-by-id", |window, key| {
+            views::remote::present_send_to(window, key)
         });
 
         add("sync-by-id", |window, key| window.sync_item(key));

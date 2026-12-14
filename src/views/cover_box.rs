@@ -328,6 +328,24 @@ fn menu(item: &Item, in_show_view: bool) -> gio::Menu {
             item.rating_key,
         );
     }
+    // What another player of the user can be told to start.
+    if crate::remote::Link::tied()
+        && matches!(
+            item.kind,
+            ItemKind::Movie
+                | ItemKind::Show
+                | ItemKind::Season
+                | ItemKind::Episode
+                | ItemKind::Album
+                | ItemKind::Track
+        )
+    {
+        add(
+            &gettext("Play on another device…"),
+            "win.play-on-by-id",
+            item.rating_key,
+        );
+    }
     menu
 }
 

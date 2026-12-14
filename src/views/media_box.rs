@@ -118,6 +118,7 @@ media_box_widget!(video_top, MediaBoxVideoTop, "media_box_video_top", "/nl/g4d/G
     _fullscreen_windowed_button: gtk::Button,
     _title_label: gtk::Label,
     _subtitle_label: gtk::Label,
+    _remote_button: gtk::MenuButton,
     _close_button: gtk::Button,
 });
 
@@ -278,6 +279,7 @@ impl MediaControls {
         self.add_revealer(&imp._revealer);
         self.add_labels(&imp._title_label, &imp._subtitle_label);
         self.add_close(&imp._close_button);
+        super::remote::setup_button(&imp._remote_button);
         let weak = Rc::downgrade(&self.inner);
         imp._fullscreen_button.connect_clicked(move |_| {
             if let Some(inner) = weak.upgrade() {
@@ -496,6 +498,7 @@ impl Inner {
             | Event::SpeedChanged(_)
             | Event::Segment(_)
             | Event::Subtitles(_)
+            | Event::Following(_)
             | Event::StreamsChanged => {}
         }
     }

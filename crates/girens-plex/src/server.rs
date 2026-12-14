@@ -110,6 +110,8 @@ pub struct PlexServer {
     token: String,
     machine_identifier: String,
     friendly_name: Option<String>,
+    /// The number of the last command sent to another player.
+    pub(crate) commands: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl PlexServer {
@@ -137,6 +139,7 @@ impl PlexServer {
             token: token.to_owned(),
             machine_identifier: String::new(),
             friendly_name: None,
+            commands: Default::default(),
         };
         // The root is only served to authenticated clients, unlike /identity.
         let root: Envelope<ServerIdentity> = server.get("", &[]).await?;
@@ -213,6 +216,38 @@ impl PlexServer {
                 .header("x-plex-platform", platform),
         )
         .await
+    }
+
+    /// Whether this is the same connection as `other`, rather than
+    /// another one to the same server.
+    pub fn is(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.commands, &other.commands)
+    }
+
+    pub(crate) fn http(&self) -> &reqwest::Client {
+        &self.http
+    }
+
+    /// Sends a request as it is given and gives the status and the body
+    /// as text: what the remote control says is not all JSON.
+    pub async fn raw(
+        &self,
+        method: Method,
+        path: &str,
+        params: &[(&str, &str)],
+        headers: &[(&str, &str)],
+        body: Option<String>,
+    ) -> Result<(u16, String)> {
+        let mut request = self.http.request(method, self.url(path, params, false));
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        if let Some(body) = body {
+            request = request.body(body);
+        }
+        let response = request.send().await?;
+        let status = response.status().as_u16();
+        Ok((status, response.text().await?))
     }
 
     pub(crate) async fn get<T: DeserializeOwned>(

@@ -472,7 +472,7 @@ async fn a_queue_is_made_played_and_reported() {
         .mount(&mock)
         .await;
     server
-        .update_timeline(playing, 61_000, PlaybackState::Playing, None)
+        .update_timeline(playing, 61_000, PlaybackState::Playing, None, &Default::default())
         .await
         .unwrap();
 

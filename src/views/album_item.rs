@@ -185,6 +185,13 @@ impl AlbumItem {
             "win.add-to-playlist-by-id",
             key.clone(),
         )];
+        if crate::remote::Link::tied() {
+            entries.push((
+                gettext("Play on another device…"),
+                "win.play-on-by-id",
+                key.clone(),
+            ));
+        }
         if let (true, Some(album)) = (imp.album_link.get(), track.parent_rating_key) {
             entries.push((
                 gettext("Go to album view"),

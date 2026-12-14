@@ -101,6 +101,17 @@ struct Inner {
     own_entries: Mutex<HashMap<ItemId, ItemId>>,
     /// Where the answers of the server are written, to make test data.
     record: Mutex<Option<std::path::PathBuf>>,
+    /// What is kept for devices and for playing along.
+    remote: crate::remote::State,
+}
+
+/// A server that is not kept in use by whoever holds this.
+pub(crate) struct WeakServer(std::sync::Weak<Inner>);
+
+impl WeakServer {
+    pub(crate) fn upgrade(&self) -> Option<IsterServer> {
+        self.0.upgrade().map(|inner| IsterServer { inner })
+    }
 }
 
 #[derive(Clone)]
@@ -183,6 +194,7 @@ impl IsterServer {
                 search: Mutex::new(None),
                 own_entries: Mutex::new(HashMap::new()),
                 record: Mutex::new(None),
+                remote: Default::default(),
             }),
         };
 
@@ -270,12 +282,31 @@ impl IsterServer {
         auth::revoke(&self.inner.http, &self.inner.provider, &refresh).await
     }
 
+    pub(crate) fn weak(&self) -> WeakServer {
+        WeakServer(Arc::downgrade(&self.inner))
+    }
+
+    pub(crate) fn remote(&self) -> &crate::remote::State {
+        &self.inner.remote
+    }
+
+    /// Whether this is the same connection as `other`, rather than
+    /// another one to the same server.
+    pub fn is(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner)
+    }
+
+    /// What names this player to the server, when it has such a name.
+    pub fn device_id(&self) -> Option<&str> {
+        self.inner.device.as_deref()
+    }
+
     // Requests
 
     /// The token to ask with. `rejected` is one the server just refused:
     /// unless someone else renewed it meanwhile, it is replaced whatever
     /// its age.
-    async fn access_token(&self, rejected: Option<&str>) -> Result<String> {
+    pub(crate) async fn access_token(&self, rejected: Option<&str>) -> Result<String> {
         let mut tokens = self.inner.tokens.lock().await;
         if !tokens.is_fresh() || rejected == Some(tokens.access.as_str()) {
             // One at a time: the provider may accept a refresh token once.
@@ -344,7 +375,7 @@ impl IsterServer {
     }
 
     /// Sends a document, with a fresh token for media when it is due.
-    async fn query<T: DeserializeOwned>(&self, document: &str, variables: Value) -> Result<T> {
+    pub(crate) async fn query<T: DeserializeOwned>(&self, document: &str, variables: Value) -> Result<T> {
         let answer = self.request(document, variables).await?;
         self.renew_stream_token().await;
         Ok(answer)
@@ -1187,6 +1218,7 @@ impl IsterServer {
         position: u64,
         state: PlaybackState,
         _session: Option<&str>,
+        report: &crate::remote::Report,
     ) -> Result<()> {
         // What plays from a copy, or was watched without the server, is in
         // no queue of the server: one is made for it to report to.
@@ -1212,15 +1244,35 @@ impl IsterServer {
             // that the reports end.
             PlaybackState::Paused | PlaybackState::Stopped => "PAUSED",
         };
-        let variables = json!({
+        // For who plays along: the moment, on the clock of the server, at
+        // which the position was this.
+        let position = position.min(i32::MAX as u64);
+        let anchor = report
+            .sampled
+            .and_then(|sampled| self.server_time(sampled.elapsed()));
+        let mut variables = json!({
             "id": queue,
             "item": entry,
-            "progress": position.min(i32::MAX as u64),
+            "progress": position,
             "settings": settings,
             "state": state,
             "device": self.inner.device,
+            "anchorPosition": anchor.map(|_| position),
+            "anchorTime": anchor,
+            "repeat": report.repeat.map(|repeat| match repeat {
+                crate::remote::Repeat::None => "NONE",
+                crate::remote::Repeat::All => "ALL",
+                crate::remote::Repeat::One => "ONE",
+            }),
         });
-        let _: Value = self.query(queries::UPDATE_PLAY_QUEUE, variables).await?;
+        let document = match report.volume {
+            Some(volume) if self.knows_volume().await => {
+                variables["volume"] = json!(volume.clamp(0, 100));
+                queries::UPDATE_PLAY_QUEUE
+            }
+            _ => queries::UPDATE_PLAY_QUEUE_PLAIN,
+        };
+        let _: Value = self.query(document, variables).await?;
         Ok(())
     }
 
@@ -1250,6 +1302,17 @@ impl IsterServer {
         start_item: Option<&Item>,
         shuffle: bool,
     ) -> Result<PlayQueue> {
+        let input = self.queue_input(item, start_item, shuffle).await?;
+        self.new_play_queue(input).await
+    }
+
+    /// What the server makes the queue for `item` of.
+    pub(crate) async fn queue_input(
+        &self,
+        item: &Item,
+        start_item: Option<&Item>,
+        shuffle: bool,
+    ) -> Result<Value> {
         let uuid = |id: ItemId| map::split(id).map(|(_, uuid)| uuid);
         let source = uuid(item.rating_key).ok_or(Error::NotFound(item.rating_key))?;
         let start = start_item.and_then(|start| uuid(start.rating_key));
@@ -1304,7 +1367,7 @@ impl IsterServer {
             _ => return Err(Error::NotFound(item.rating_key)),
         };
         input["shuffle"] = json!(shuffle);
-        self.new_play_queue(input).await
+        Ok(input)
     }
 
     /// Queue with everything in a library, which the server only plays in
@@ -1319,7 +1382,7 @@ impl IsterServer {
         self.new_play_queue(input).await
     }
 
-    async fn new_play_queue(&self, input: Value) -> Result<PlayQueue> {
+    pub(crate) async fn new_play_queue(&self, input: Value) -> Result<PlayQueue> {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Answer {
@@ -1332,7 +1395,7 @@ impl IsterServer {
         Ok(queue)
     }
 
-    fn play_queue(&self, queue: &wire::PlayQueue) -> PlayQueue {
+    pub(crate) fn play_queue(&self, queue: &wire::PlayQueue) -> PlayQueue {
         let context = self.context();
         // The entry of a queue is told to the server together with the
         // queue, so both go in its id.

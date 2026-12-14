@@ -12,6 +12,7 @@ mod messages;
 mod mpris;
 mod notify;
 mod player;
+mod remote;
 mod runtime;
 mod search_data;
 mod secrets;

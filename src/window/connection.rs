@@ -491,6 +491,9 @@ impl PlexWindow {
 
         let downloads = server.supports(crate::backend::Feature::Downloads);
         imp._sync_button.set_visible(downloads);
+        if let Some(link) = crate::remote::Link::current() {
+            link.attach();
+        }
         let sections = {
             let server = server.clone();
             runtime::run(async move { server.sections().await }).await
@@ -610,6 +613,9 @@ impl PlexWindow {
             // The play queue and a transcode belong to the session that
             // started them.
             player.stop();
+        }
+        if let Some(link) = crate::remote::Link::current() {
+            link.detach();
         }
         Sync::current().cancel();
         Sync::current().forget();

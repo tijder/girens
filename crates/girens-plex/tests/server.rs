@@ -586,3 +586,196 @@ async fn an_item_survives_being_stored_and_read_back() {
         episode.selected_stream(StreamKind::Audio).map(|s| s.id)
     );
 }
+
+// Remote control
+
+fn xml(body: &str) -> ResponseTemplate {
+    ResponseTemplate::new(200).set_body_raw(body.to_owned(), "text/xml;charset=utf-8")
+}
+
+#[tokio::test]
+async fn a_player_asks_for_commands_and_answers_them() {
+    let (mock, server) = connect().await;
+    // The real server refuses this in JSON and without the version of
+    // the platform.
+    Mock::given(method("GET"))
+        .and(path("/player/proxy/poll"))
+        .and(header("accept", "*/*"))
+        .and(wiremock::matchers::header_exists("x-plex-platform-version"))
+        .and(query_param("timeout", "1"))
+        .and(query_param("protocolVersion", "3"))
+        .respond_with(xml(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<MediaContainer size="1">
+<Command path="/player/playback/seekTo" queryOffset="60000" queryType="video" clientIdentifier="remote" deviceName="phone" commandID="4" />
+</MediaContainer>"#,
+        ))
+        .up_to_n_times(1)
+        .mount(&mock)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/player/proxy/poll"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&mock)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/player/proxy/response"))
+        .and(query_param("commandID", "4"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&mock)
+        .await;
+
+    let command = server.next_command().await.unwrap().unwrap();
+    assert_eq!(command.path, "/player/playback/seekTo");
+    assert_eq!(command.controller.as_deref(), Some("remote"));
+    assert_eq!(command.number::<u64>("offset"), Some(60000));
+    server.answer_command(&command).await.unwrap();
+    // Nothing came in the time the server waits.
+    assert_eq!(server.next_command().await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_player_tells_what_it_plays() {
+    use girens_plex::companion::Timeline;
+
+    let (mock, server) = connect().await;
+    Mock::given(method("POST"))
+        .and(path("/player/proxy/timeline"))
+        .and(query_param("state", "paused"))
+        .and(query_param("commandID", "4"))
+        .and(wiremock::matchers::body_string_contains(
+            r#"type="video" itemType="video" state="paused" time="61000""#,
+        ))
+        .and(wiremock::matchers::body_string_contains(
+            r#"playQueueID="5" playQueueItemID="88""#,
+        ))
+        .and(wiremock::matchers::body_string_contains(
+            r#"type="music" state="stopped""#,
+        ))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&mock)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/player/proxy/timeline"))
+        .and(query_param("state", "stopped"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&mock)
+        .await;
+
+    let playing = Timeline {
+        kind: "video".into(),
+        paused: true,
+        time: 61000,
+        duration: 120_000,
+        rating_key: "12".into(),
+        key: "/library/metadata/12".into(),
+        queue: Some("5".into()),
+        entry: Some("88".into()),
+        volume: Some(70),
+        repeat: Some(2),
+        shuffle: false,
+    };
+    server.tell_timeline(Some(&playing), 4).await.unwrap();
+    server.tell_timeline(None, 4).await.unwrap();
+}
+
+#[tokio::test]
+async fn another_player_is_told_what_to_do_through_the_server() {
+    let (mock, server) = connect().await;
+    Mock::given(method("GET"))
+        .and(path("/player/playback/seekTo"))
+        .and(header("x-plex-target-client-identifier", "tv"))
+        .and(query_param("offset", "5000"))
+        .and(query_param("commandID", "1"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&mock)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/player/playback/playMedia"))
+        .and(header("x-plex-target-client-identifier", "tv"))
+        .and(query_param("containerKey", "/playQueues/5?window=100&own=1"))
+        .and(query_param("key", "/library/metadata/12"))
+        .and(query_param("offset", "3000"))
+        .and(query_param("type", "video"))
+        .and(query_param("commandID", "2"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&mock)
+        .await;
+    // A player the server does not know.
+    Mock::given(method("GET"))
+        .and(path("/player/playback/pause"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&mock)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/player/timeline/poll"))
+        .and(header("x-plex-target-client-identifier", "tv"))
+        .and(query_param("wait", "0"))
+        .respond_with(xml(
+            r#"<MediaContainer location="fullScreenVideo">
+<Timeline type="music" state="stopped"/>
+<Timeline type="video" state="playing" time="7000" duration="120000" ratingKey="12" key="/library/metadata/12" playQueueID="5" playQueueItemID="88" volume="70" repeat="0"/>
+</MediaContainer>"#,
+        ))
+        .mount(&mock)
+        .await;
+
+    assert!(server
+        .command_player("tv", "playback/seekTo", &[("offset", "5000")])
+        .await
+        .unwrap());
+    assert!(server
+        .play_on_player("tv", "5", "/library/metadata/12", "video", 3000)
+        .await
+        .unwrap());
+    assert!(!server
+        .command_player("gone", "playback/pause", &[])
+        .await
+        .unwrap());
+    let timeline = server.player_timeline("tv").await.unwrap().unwrap();
+    assert_eq!(timeline.time, 7000);
+    assert!(!timeline.paused);
+    assert_eq!(timeline.queue.as_deref(), Some("5"));
+}
+
+#[tokio::test]
+async fn players_and_what_plays_are_listed() {
+    let (mock, server) = connect().await;
+    Mock::given(method("GET"))
+        .and(path("/clients"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            r#"{"MediaContainer":{"size":1,"Server":[{"name":"den","host":"10.0.0.2","address":"10.0.0.2","port":32400,"machineIdentifier":"tv","version":"3.0.0","protocol":"plex","product":"Girens","deviceClass":"pc","protocolVersion":"3","protocolCapabilities":"timeline,playback,navigation,playqueues"}]}}"#,
+            "application/json",
+        ))
+        .mount(&mock)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/status/sessions"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            r#"{"MediaContainer":{"size":1,"Metadata":[{"ratingKey":"12","key":"/library/metadata/12","type":"episode","title":"Pilot","grandparentTitle":"Show","thumb":"/library/metadata/12/thumb/1","grandparentThumb":"/library/metadata/10/thumb/1","duration":120000,"viewOffset":7000,"User":{"id":"1","title":"owner"},"Player":{"machineIdentifier":"tv","title":"den","product":"Girens","state":"paused"},"Session":{"id":"abc"}}]}}"#,
+            "application/json",
+        ))
+        .up_to_n_times(1)
+        .mount(&mock)
+        .await;
+    // Only its owner is told what plays on a server.
+    Mock::given(method("GET"))
+        .and(path("/status/sessions"))
+        .respond_with(ResponseTemplate::new(403))
+        .mount(&mock)
+        .await;
+
+    let clients = server.clients().await.unwrap();
+    assert_eq!(clients.len(), 1);
+    assert_eq!((clients[0].id.as_str(), clients[0].name.as_str()), ("tv", "den"));
+    let playing = server.playing().await.unwrap();
+    assert_eq!(playing.len(), 1);
+    assert_eq!(playing[0].player.id, "tv");
+    assert_eq!(playing[0].player.state.as_deref(), Some("paused"));
+    assert_eq!(playing[0].view_offset, 7000);
+    assert_eq!(playing[0].user.as_ref().unwrap().title.as_deref(), Some("owner"));
+    assert!(server.playing().await.unwrap().is_empty());
+}

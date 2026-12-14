@@ -372,6 +372,13 @@ impl AlbumHeader {
         if crate::session::Session::current().can_download() {
             add(&gettext("Sync"), "win.sync-by-id", album.rating_key);
         }
+        if crate::remote::Link::tied() {
+            add(
+                &gettext("Play on another device…"),
+                "win.play-on-by-id",
+                album.rating_key,
+            );
+        }
         imp._menu_button.set_menu_model(Some(&menu));
         imp._menu_button.set_visible(menu.n_items() > 0);
 

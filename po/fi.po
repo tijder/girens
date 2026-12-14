@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Girens 2.0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 22:14+0100\n"
+"POT-Creation-Date: 2026-12-14 11:09+0100\n"
 "PO-Revision-Date: 2025-02-04 13:02+0000\n"
 "Last-Translator: Ricky Tigg <ricky.tigg@gmail.com>\n"
 "Language-Team: Finnish <https://hosted.weblate.org/projects/girens/girens/fi/"
@@ -23,7 +23,7 @@ msgstr ""
 msgid "Girens"
 msgstr ""
 
-#: data/nl.g4d.Girens.desktop.in:3 src/window/mod.rs:832
+#: data/nl.g4d.Girens.desktop.in:3 src/window/mod.rs:840
 msgid "Play the movies, shows and music of your Plex or Ister server"
 msgstr ""
 
@@ -63,7 +63,7 @@ msgstr ""
 #: data/ui/album_header.blp:92 data/ui/artist_view.blp:82
 #: data/ui/media_box_music.blp:128 data/ui/media_box_video_bottom.blp:123
 #: data/ui/section_view.blp:25 data/ui/show_view.blp:102
-#: src/views/album_view.rs:187
+#: src/views/album_view.rs:187 src/views/remote.rs:387 src/views/remote.rs:635
 msgid "Play"
 msgstr ""
 
@@ -109,12 +109,12 @@ msgid "Recently added Music"
 msgstr ""
 
 #: data/ui/list.blp:40 data/ui/media_box_music.blp:117
-#: data/ui/media_box_video_bottom.blp:114
+#: data/ui/media_box_video_bottom.blp:114 src/views/remote.rs:386
 msgid "Previous"
 msgstr ""
 
 #: data/ui/list.blp:55 data/ui/media_box_music.blp:142
-#: data/ui/media_box_video_bottom.blp:132
+#: data/ui/media_box_video_bottom.blp:132 src/views/remote.rs:391
 msgid "Next"
 msgstr ""
 
@@ -127,11 +127,11 @@ msgid "Copy the link"
 msgstr ""
 
 #: data/ui/loading_view.blp:74 data/ui/login_view.blp:10
-#: src/window/connection.rs:719 src/window/connection.rs:803
+#: src/window/connection.rs:725 src/window/connection.rs:809
 msgid "Cancel"
 msgstr ""
 
-#: data/ui/loading_view.blp:79 src/window/connection.rs:804
+#: data/ui/loading_view.blp:79 src/window/connection.rs:810
 msgid "Sign out"
 msgstr ""
 
@@ -229,7 +229,7 @@ msgstr ""
 #: data/ui/main_window.blp:81 data/ui/sync_dialog.blp:32
 #: data/ui/sync_dialog.blp:33 data/ui/sync_settings.blp:46
 #: data/ui/sync_settings.blp:47 src/views/album_view.rs:373
-#: src/views/album_view.rs:402 src/views/cover_box.rs:316
+#: src/views/album_view.rs:409 src/views/cover_box.rs:316
 msgid "Sync"
 msgstr "Synkronoi"
 
@@ -238,27 +238,28 @@ msgstr "Synkronoi"
 msgid "Downloads"
 msgstr ""
 
-#: data/ui/main_window.blp:98
+#: data/ui/main_window.blp:102
 msgid "Main menu"
 msgstr ""
 
-#: data/ui/main_window.blp:111 src/window/connection.rs:430
+#: data/ui/main_window.blp:115 src/window/connection.rs:430
 msgid "Try again"
 msgstr ""
 
-#: data/ui/main_window.blp:191 src/views/preferences.rs:102
+#: data/ui/main_window.blp:195 src/views/preferences.rs:111
 msgid "Preferences"
 msgstr ""
 
-#: data/ui/main_window.blp:197
+#: data/ui/main_window.blp:201
 msgid "Shortcuts"
 msgstr "Pikanäppäimet"
 
-#: data/ui/main_window.blp:203
+#: data/ui/main_window.blp:207
 msgid "About Girens"
 msgstr "Tietoja - Girens"
 
 #: data/ui/media_box_music.blp:82 data/ui/media_box_video_bottom.blp:64
+#: src/views/remote.rs:436
 msgid "Play queue"
 msgstr ""
 
@@ -294,11 +295,12 @@ msgstr ""
 msgid "Fill window"
 msgstr ""
 
-#: data/ui/media_box_video_top.blp:46 data/ui/music_popover_menu.blp:75
+#: data/ui/media_box_video_top.blp:51 data/ui/music_popover_menu.blp:75
+#: src/views/remote.rs:184 src/views/remote.rs:392
 msgid "Stop"
 msgstr ""
 
-#: data/ui/music_popover_menu.blp:67
+#: data/ui/music_popover_menu.blp:67 src/views/remote.rs:393
 msgid "Repeat"
 msgstr "Kertaa"
 
@@ -314,7 +316,7 @@ msgid ""
 msgstr ""
 
 #: data/ui/player_view.blp:153 src/views/cover_box.rs:326
-#: src/window/playback.rs:166
+#: src/window/playback.rs:169
 msgid "Start from the beginning"
 msgstr "Aloita alusta"
 
@@ -362,7 +364,7 @@ msgstr "Tekstitys "
 msgid "Speed"
 msgstr ""
 
-#: data/ui/profile_dialog.blp:9 src/window/connection.rs:597
+#: data/ui/profile_dialog.blp:9 src/window/connection.rs:600
 msgid "Who is watching?"
 msgstr ""
 
@@ -642,32 +644,32 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
-#: src/player/mod.rs:473
+#: src/player/mod.rs:522 src/player/mod.rs:599
 msgid "Nothing to play"
 msgstr ""
 
-#: src/player/mod.rs:484
+#: src/player/mod.rs:533
 msgid "Could not create a play queue"
 msgstr ""
 
-#: src/player/mod.rs:525
+#: src/player/mod.rs:575
 #, fuzzy
 msgid "Plays next"
 msgstr "Soittolistat"
 
-#: src/player/mod.rs:527
+#: src/player/mod.rs:577 src/views/remote.rs:923
 msgid "Added to the play queue"
 msgstr ""
 
-#: src/player/mod.rs:531
+#: src/player/mod.rs:581 src/views/remote.rs:925
 msgid "Could not add to the play queue"
 msgstr ""
 
-#: src/player/mod.rs:723
+#: src/player/mod.rs:918
 msgid "Could not shuffle the play queue"
 msgstr ""
 
-#: src/player/mod.rs:989 src/player/mod.rs:1346
+#: src/player/mod.rs:1240 src/player/mod.rs:1616
 msgid "Could not start playback"
 msgstr ""
 
@@ -680,40 +682,105 @@ msgstr ""
 msgid "Could not change the stream"
 msgstr "Yhdistetään kohteeseen {}."
 
-#: src/session.rs:527
+#. The list is whole: a session that is not in it has ended.
+#: src/remote/mod.rs:711 src/remote/mod.rs:1083 src/remote/mod.rs:1108
+msgid "What you played along with has stopped"
+msgstr ""
+
+#: src/remote/mod.rs:721
+msgid "You were taken out of the session"
+msgstr ""
+
+#: src/remote/mod.rs:763
+msgid "You may not control this session"
+msgstr ""
+
+#: src/remote/mod.rs:765 src/remote/plex.rs:470
+#, fuzzy
+msgid "Could not reach the other player"
+msgstr "Yhdistetään kohteeseen {}."
+
+#. / Plays what a remote control asks for: an entry of a play queue, or
+#. / just an item.
+#: src/remote/mod.rs:809 src/remote/plex.rs:267
+msgid "Could not play what another device asked for"
+msgstr ""
+
+#: src/remote/mod.rs:834 src/remote/plex.rs:615
+#, fuzzy
+msgid "Could not take over what played elsewhere"
+msgstr "Yhdistetään kohteeseen {}."
+
+#: src/remote/mod.rs:885 src/remote/plex.rs:545
+msgid "Plays on the other device"
+msgstr ""
+
+#: src/remote/mod.rs:892 src/remote/plex.rs:468
+msgid "The other device does not answer"
+msgstr ""
+
+#: src/remote/mod.rs:893
+#, fuzzy
+msgid "Could not reach the other device"
+msgstr "Yhdistetään kohteeseen {}."
+
+#: src/remote/mod.rs:928 src/remote/plex.rs:570
+msgid "Goes on at the other device"
+msgstr ""
+
+#: src/remote/mod.rs:979
+msgid "You have no access to the library this plays from"
+msgstr ""
+
+#: src/remote/mod.rs:984
+msgid "This session cannot be played along with"
+msgstr ""
+
+#: src/remote/mod.rs:988
+#, fuzzy
+msgid "Could not play along"
+msgstr "Yhdistetään kohteeseen {}."
+
+#: src/remote/mod.rs:1023
+#, rust-format
+msgid "Playing along with {}"
+msgstr ""
+
+#: src/session.rs:538
 msgid "You are signed in. You can close this page and return to Girens."
 msgstr ""
 
-#: src/session.rs:528
+#: src/session.rs:539
 msgid "Signing in did not work. Return to Girens to try again."
 msgstr ""
 
-#: src/session.rs:613 src/util.rs:109
+#: src/session.rs:624 src/util.rs:109
 #, rust-format
 msgid "Season {}"
 msgstr ""
 
-#: src/session.rs:614
+#: src/session.rs:625
 #, rust-format
 msgid "Episode {}"
 msgstr ""
 
-#: src/session.rs:615
+#: src/session.rs:626
 #, rust-format
 msgid "Track {}"
 msgstr ""
 
-#: src/session.rs:616 src/views/player_view.rs:657
+#: src/session.rs:627 src/views/player_view.rs:657
 #, rust-format
 msgid "Chapter {}"
 msgstr ""
 
-#: src/session.rs:617
+#: src/session.rs:628 src/views/remote.rs:82 src/views/remote.rs:982
+#: src/views/remote.rs:1089 src/views/remote.rs:1378
 msgid "Unknown"
 msgstr ""
 
 #. Subtitles that are pictures rather than text; {} is their name.
-#: src/session.rs:619
+#: src/session.rs:630
 #, rust-format
 msgid "{} (pictures)"
 msgstr ""
@@ -747,15 +814,20 @@ msgstr ""
 msgid "Add to playlist…"
 msgstr ""
 
-#: src/views/album_item.rs:190 src/views/cover_box.rs:265
+#: src/views/album_item.rs:190 src/views/album_view.rs:377
+#: src/views/cover_box.rs:344
+msgid "Play on another device…"
+msgstr ""
+
+#: src/views/album_item.rs:197 src/views/cover_box.rs:265
 msgid "Go to album view"
 msgstr "Siirry albuminäkymään"
 
-#: src/views/album_item.rs:203 src/views/cover_box.rs:300
+#: src/views/album_item.rs:210 src/views/cover_box.rs:300
 msgid "Mark as Played"
 msgstr "Merkitse toistetuksi"
 
-#: src/views/album_item.rs:205 src/views/cover_box.rs:307
+#: src/views/album_item.rs:212 src/views/cover_box.rs:307
 msgid "Mark as Unplayed"
 msgstr "Merkitse toistamattomaksi"
 
@@ -793,13 +865,13 @@ msgstr ""
 msgid "{0} h {1} min"
 msgstr ""
 
-#: src/views/album_view.rs:188
+#: src/views/album_view.rs:188 src/views/remote.rs:633
 #, fuzzy
 msgid "Pause"
 msgstr "Toista/keskeytä"
 
 #: src/views/album_view.rs:189 src/views/player_view.rs:900
-#: src/window/playback.rs:167
+#: src/window/playback.rs:170
 msgid "Resume"
 msgstr "Palaa"
 
@@ -813,7 +885,7 @@ msgstr "Levy {}"
 msgid "Go to artist view"
 msgstr "Siirry esittäjänäkymään"
 
-#: src/views/album_view.rs:389
+#: src/views/album_view.rs:396
 msgid "This playlist is empty"
 msgstr ""
 
@@ -925,11 +997,11 @@ msgstr ""
 msgid "Could not add to the playlist"
 msgstr "Yhdistetään kohteeseen {}."
 
-#: src/views/preferences.rs:22
+#: src/views/preferences.rs:28
 msgid "Prefer music clips"
 msgstr "Suosi musiikkileikkeitä"
 
-#: src/views/preferences.rs:24
+#: src/views/preferences.rs:30
 msgid ""
 "When playing music and the track has a music clip, play that instead of the "
 "audio."
@@ -937,38 +1009,276 @@ msgstr ""
 "Kun musiikkia toistetaan ja kappaleella on musiikkileike, toista se äänen "
 "sijaan."
 
-#: src/views/preferences.rs:32
+#: src/views/preferences.rs:38
 msgid "Transcode media"
 msgstr "Muunna media"
 
-#: src/views/preferences.rs:33
+#: src/views/preferences.rs:39
 msgid "Transcode media instead of playing directly."
 msgstr "Muunna media sen sijaan, että se toistetaan sellaisenaan."
 
-#: src/views/preferences.rs:42
+#: src/views/preferences.rs:48
 msgid "Resolution"
 msgstr ""
 
-#: src/views/preferences.rs:57
+#: src/views/preferences.rs:63
 msgid "The server in use decides this itself"
 msgstr ""
 
-#: src/views/preferences.rs:78
+#: src/views/preferences.rs:84
 msgid "Playback"
 msgstr ""
 
-#: src/views/preferences.rs:85
+#: src/views/preferences.rs:91
 msgid "Ask who is watching"
 msgstr ""
 
-#: src/views/preferences.rs:87
+#: src/views/preferences.rs:93
 msgid ""
 "Choose the profile of the Plex Home at every start, instead of continuing as "
 "the one used last."
 msgstr ""
 
-#: src/views/preferences.rs:94
+#: src/views/preferences.rs:100
 msgid "Profiles"
+msgstr ""
+
+#: src/views/preferences.rs:105
+msgid "General"
+msgstr ""
+
+#: src/views/remote.rs:60 src/views/remote.rs:1169
+msgid "This device"
+msgstr ""
+
+#: src/views/remote.rs:65
+msgid "Reading"
+msgstr ""
+
+#: src/views/remote.rs:66
+msgid "Playing a game"
+msgstr ""
+
+#: src/views/remote.rs:67
+#, fuzzy
+msgid "Playing"
+msgstr "Lopeta toisto"
+
+#: src/views/remote.rs:68
+#, fuzzy
+msgid "Paused"
+msgstr "Toista/keskeytä"
+
+#: src/views/remote.rs:116 src/views/remote.rs:212 src/views/remote.rs:1175
+msgid "Other devices"
+msgstr ""
+
+#: src/views/remote.rs:180 src/views/remote.rs:948
+msgid "Playing along"
+msgstr ""
+
+#: src/views/remote.rs:198
+#, fuzzy
+msgid "Playing now"
+msgstr "Soitin"
+
+#: src/views/remote.rs:219
+msgid "Continue there"
+msgstr ""
+
+#: src/views/remote.rs:241
+msgid "Nothing plays, and no other device is on"
+msgstr ""
+
+#: src/views/remote.rs:293
+msgid "Who plays along and who may control"
+msgstr ""
+
+#: src/views/remote.rs:409
+#, fuzzy
+msgid "Play along"
+msgstr "Soitin"
+
+#: src/views/remote.rs:410
+msgid "Continue here"
+msgstr ""
+
+#: src/views/remote.rs:449 src/views/remote.rs:1023
+msgid "Remote control"
+msgstr ""
+
+#: src/views/remote.rs:769
+msgid "Remove from the play queue"
+msgstr ""
+
+#: src/views/remote.rs:816
+#, fuzzy
+msgid "Could not change the play queue"
+msgstr "Yhdistetään kohteeseen {}."
+
+#: src/views/remote.rs:849
+msgid "No other device is on"
+msgstr ""
+
+#: src/views/remote.rs:865
+msgid "Play on another device"
+msgstr ""
+
+#: src/views/remote.rs:871
+#, fuzzy
+msgid "Play on"
+msgstr "Soitin"
+
+#: src/views/remote.rs:893
+msgid "Add to the play queue of"
+msgstr ""
+
+#: src/views/remote.rs:972
+msgid "Nobody plays along with this"
+msgstr ""
+
+#: src/views/remote.rs:989
+msgid "Send away"
+msgstr ""
+
+#: src/views/remote.rs:1005
+#, fuzzy
+msgid "Could not send the device away"
+msgstr "Yhdistetään kohteeseen {}."
+
+#: src/views/remote.rs:1024
+msgid "Who may control this session, until it ends."
+msgstr ""
+
+#: src/views/remote.rs:1027
+msgid "May control"
+msgstr ""
+
+#: src/views/remote.rs:1029
+msgid "As set in the preferences"
+msgstr ""
+
+#: src/views/remote.rs:1030 src/views/remote.rs:1292
+msgid "Only me"
+msgstr ""
+
+#: src/views/remote.rs:1031 src/views/remote.rs:1283 src/views/remote.rs:1294
+msgid "Everyone"
+msgstr ""
+
+#: src/views/remote.rs:1032 src/views/remote.rs:1284 src/views/remote.rs:1295
+msgid "People I choose"
+msgstr ""
+
+#: src/views/remote.rs:1038
+msgid "People"
+msgstr ""
+
+#: src/views/remote.rs:1061
+msgid "Could not set who may control"
+msgstr ""
+
+#: src/views/remote.rs:1111
+#, rust-format
+msgid "Playing {}"
+msgstr ""
+
+#: src/views/remote.rs:1160
+msgid "Devices"
+msgstr ""
+
+#: src/views/remote.rs:1171
+msgid ""
+"The name other devices show for this one, to play on it or to control it."
+msgstr ""
+
+#: src/views/remote.rs:1191
+#, fuzzy
+msgid "Could not rename the device"
+msgstr "Yhdistetään kohteeseen {}."
+
+#: src/views/remote.rs:1210
+#, fuzzy
+msgid "Could not load the devices"
+msgstr "Yhdistetään kohteeseen {}."
+
+#: src/views/remote.rs:1217
+msgid "Name"
+msgstr ""
+
+#: src/views/remote.rs:1228
+msgid "On now"
+msgstr ""
+
+#: src/views/remote.rs:1230
+msgid "Not on"
+msgstr ""
+
+#: src/views/remote.rs:1234
+msgid "Forget this device"
+msgstr ""
+
+#: src/views/remote.rs:1249
+#, fuzzy
+msgid "Could not forget the device"
+msgstr "Yhdistetään kohteeseen {}."
+
+#: src/views/remote.rs:1262
+msgid "No other device has signed in to this server yet."
+msgstr ""
+
+#: src/views/remote.rs:1273
+msgid "Sharing"
+msgstr ""
+
+#: src/views/remote.rs:1281
+msgid "Who sees what I play"
+msgstr ""
+
+#: src/views/remote.rs:1285
+msgid "Nobody"
+msgstr ""
+
+#: src/views/remote.rs:1289
+msgid "Who may control what I play"
+msgstr ""
+
+#: src/views/remote.rs:1290
+msgid "Whoever may control it may also play along."
+msgstr ""
+
+#: src/views/remote.rs:1293
+msgid "Whoever sees it"
+msgstr ""
+
+#: src/views/remote.rs:1299
+msgid "What I play"
+msgstr ""
+
+#: src/views/remote.rs:1301
+msgid ""
+"Other people on this server can see what you play, and control it, as far as "
+"you let them."
+msgstr ""
+
+#: src/views/remote.rs:1307
+msgid "May see what I play"
+msgstr ""
+
+#: src/views/remote.rs:1311
+msgid "May control what I play"
+msgstr ""
+
+#: src/views/remote.rs:1331
+msgid "Could not save who may see and control"
+msgstr ""
+
+#: src/views/remote.rs:1363
+msgid "Could not load who may see and control"
+msgstr ""
+
+#: src/views/remote.rs:1410
+msgid "Nobody else has signed in to this server yet."
 msgstr ""
 
 #: src/views/profile_dialog.rs:108
@@ -1107,7 +1417,7 @@ msgid "Signing in to plex.tv…"
 msgstr ""
 
 #: src/window/connection.rs:311 src/window/connection.rs:359
-#: src/window/connection.rs:872
+#: src/window/connection.rs:878
 #, rust-format
 msgid "Connecting to {} failed."
 msgstr "Kohteeseen {} yhdistäminen epäonnistui."
@@ -1136,79 +1446,79 @@ msgstr ""
 msgid "Connecting to {}…"
 msgstr "Yhdistetään kohteeseen {}."
 
-#: src/window/connection.rs:501
+#: src/window/connection.rs:504
 msgid "Could not load the libraries"
 msgstr ""
 
-#: src/window/connection.rs:700
+#: src/window/connection.rs:706
 msgid "That PIN is not correct. Try again."
 msgstr ""
 
-#: src/window/connection.rs:702
+#: src/window/connection.rs:708
 msgid "Enter the PIN of this profile."
 msgstr ""
 
-#: src/window/connection.rs:714
+#: src/window/connection.rs:720
 msgid "PIN"
 msgstr ""
 
-#: src/window/connection.rs:720
+#: src/window/connection.rs:726
 msgid "Continue"
 msgstr ""
 
-#: src/window/connection.rs:751
+#: src/window/connection.rs:757
 msgid "Could not switch to this profile"
 msgstr ""
 
-#: src/window/connection.rs:798
+#: src/window/connection.rs:804
 #, rust-format
 msgid "Sign out {}?"
 msgstr ""
 
-#: src/window/connection.rs:800
+#: src/window/connection.rs:806
 msgid ""
 "The downloads and preferences of this account are removed from this device."
 msgstr ""
 
-#: src/window/connection.rs:909
+#: src/window/connection.rs:915
 msgid ""
 "The username or password is not right. An account with two-factor "
 "authentication also needs its verification code."
 msgstr ""
 
-#: src/window/connection.rs:912
+#: src/window/connection.rs:918
 msgid "The username, password or verification code is not right."
 msgstr ""
 
-#: src/window/connection.rs:915
+#: src/window/connection.rs:921
 #, rust-format
 msgid "Could not reach plex.tv: {}"
 msgstr ""
 
-#: src/window/connection.rs:918
+#: src/window/connection.rs:924
 msgid "The server does not accept this token."
 msgstr ""
 
-#: src/window/connection.rs:921 src/window/connection.rs:924
+#: src/window/connection.rs:927 src/window/connection.rs:930
 #, fuzzy, rust-format
 msgid "Could not connect to {}."
 msgstr "Yhdistetään kohteeseen {}."
 
-#: src/window/connection.rs:929
+#: src/window/connection.rs:935
 #, fuzzy, rust-format
 msgid "No Ister server was found at {}."
 msgstr "Siirry Plex-palvelimelle URL-osoitteen perusteella"
 
-#: src/window/mod.rs:369
+#: src/window/mod.rs:376
 msgid "This item is on a server that is not in use"
 msgstr ""
 
 #. Translators put their names here.
-#: src/window/mod.rs:837
+#: src/window/mod.rs:845
 msgid "translator-credits"
 msgstr ""
 
-#: src/window/mod.rs:840
+#: src/window/mod.rs:848
 msgid "Help with translating"
 msgstr "Auta kääntämisessä"
 
@@ -1216,7 +1526,7 @@ msgstr "Auta kääntämisessä"
 #. / browser, with a way to get to that page again and to give up. With
 #. / a `code`, that can be typed at plex.tv/link on another device
 #. / instead.
-#: src/window/mod.rs:873
+#: src/window/mod.rs:881
 msgid "Waiting for you to sign in in the browser…"
 msgstr ""
 
@@ -1224,11 +1534,11 @@ msgstr ""
 msgid "Photo"
 msgstr ""
 
-#: src/window/playback.rs:82
+#: src/window/playback.rs:85
 msgid "This is not available without a connection to the server"
 msgstr ""
 
-#: src/window/playback.rs:163
+#: src/window/playback.rs:166
 msgid "Do you want to resume watching or start from the beginning?"
 msgstr "Haluatko palata katseluun vai aloittaa katselun alusta?"
 

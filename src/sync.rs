@@ -466,7 +466,7 @@ pub async fn push_progress(server: &Server, user: &str) {
                 if watched.view_offset > 0 {
                     let stopped = girens_model::PlaybackState::Stopped;
                     server
-                        .update_timeline(&item, watched.view_offset, stopped, None)
+                        .update_timeline(&item, watched.view_offset, stopped, None, &Default::default())
                         .await
                 } else {
                     server.mark_watched(key).await

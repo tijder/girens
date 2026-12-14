@@ -8,12 +8,13 @@ pub mod render;
 mod reporting;
 mod streams;
 
+use girens_ister::remote::Repeat;
 use girens_model::ItemId;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use girens_model::model::{Item, ItemKind, LibrarySection, Segment, SegmentKind, StreamKind};
 use girens_model::subtitles::{Cue, PictureSubtitles};
@@ -99,6 +100,9 @@ pub enum Event {
     RepeatChanged(bool),
     /// The playback speed, 1.0 being the normal one.
     SpeedChanged(f64),
+    /// Whether this player plays along with another one, which then
+    /// decides what plays and where it is.
+    Following(bool),
     /// Nothing is playing any more.
     Stopped,
 }
@@ -113,6 +117,19 @@ pub struct SubtitlePictures {
     pub aspect: f64,
     /// Each picture with where to get the sheet it is cut out of.
     pub cues: Vec<(String, Cue)>,
+}
+
+/// What the buttons of a player do, and a remote control with them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Transport {
+    Play,
+    Pause,
+    Next,
+    Previous,
+    /// To this position in milliseconds.
+    Seek(u64),
+    /// To this entry of the queue.
+    Index(usize),
 }
 
 /// What to do when mpv reports that the current file ended.
@@ -137,10 +154,15 @@ fn next_after(
     index: usize,
     length: usize,
     failed: bool,
+    repeat_all: bool,
 ) -> Option<(usize, StartMode)> {
     match action {
         // Do not run through the whole queue when files fail to open.
         EndAction::Advance if failed => None,
+        // A queue that repeats starts over after its last entry.
+        EndAction::Advance if repeat_all && length > 0 && index + 1 >= length => {
+            Some((0, StartMode::Beginning))
+        }
         EndAction::Advance => (index + 1 < length).then_some((index + 1, StartMode::Ask)),
         EndAction::Previous => index.checked_sub(1).map(|index| (index, StartMode::Ask)),
         EndAction::Index(index) => (index < length).then_some((index, StartMode::Ask)),
@@ -159,6 +181,11 @@ struct Playing {
     session: Option<String>,
     /// Seconds into the item, which is what the user sees.
     position: f64,
+    /// When mpv told that position.
+    position_at: Instant,
+    /// Whether the server is told how far this is; not for what plays
+    /// along with another player, which tells it for both.
+    reports: bool,
     /// Where the item starts in the file mpv plays, in seconds.
     base: f64,
     /// The intro or credits playback is in.
@@ -197,8 +224,23 @@ struct State {
     preloaded: Option<Item>,
     prefer_music_clips: bool,
     repeat: bool,
+    /// Whether the queue starts over after its last entry.
+    repeat_all: bool,
     speed: f64,
     muted: bool,
+    /// Whether this player plays along with another one.
+    following: bool,
+    /// What the speed is multiplied by to get in step with that one.
+    steer: f64,
+}
+
+impl State {
+    /// The speed mpv plays at: what the user chose, or the normal one
+    /// while playing along, and what gets that in step.
+    fn effective_speed(&self) -> f64 {
+        let chosen = if self.following { 1.0 } else { self.speed };
+        chosen * self.steer
+    }
 }
 
 struct Inner {
@@ -214,6 +256,9 @@ struct Inner {
     state: RefCell<State>,
     /// Whether [`Event::Busy`] was last sent as `true`.
     busy: Cell<bool>,
+    /// Takes what the buttons ask while playing along, to ask it of the
+    /// player that leads. `false` when it could not be asked.
+    forward: RefCell<Option<Rc<dyn Fn(Transport) -> bool>>>,
     listeners: RefCell<Vec<Rc<dyn Fn(&Event)>>>,
 }
 
@@ -299,10 +344,12 @@ impl Player {
             state: RefCell::new(State {
                 prefer_music_clips: settings.boolean("prefer-music-clips"),
                 speed: 1.0,
+                steer: 1.0,
                 ..State::default()
             }),
             settings,
             busy: Cell::new(false),
+            forward: RefCell::default(),
             listeners: RefCell::default(),
         });
         PLAYER.set(Rc::downgrade(&inner));
@@ -417,6 +464,8 @@ impl Player {
         let Some(server) = Session::current().server() else {
             return;
         };
+        // Choosing something is the end of playing along.
+        inner.set_following(false);
         let request = {
             let mut state = inner.state.borrow_mut();
             state.request += 1;
@@ -494,6 +543,7 @@ impl Player {
         if items.is_empty() {
             return;
         }
+        self.inner.set_following(false);
         self.inner.set_queue(PlayQueue::local(items), 0, None);
         self.inner.start(0, StartMode::Ask);
     }
@@ -535,6 +585,133 @@ impl Player {
         });
     }
 
+    /// Plays a queue the server already has, from the entry `entry` on:
+    /// one that is taken over from another player or, with `following`,
+    /// one that is played along with.
+    pub fn play_queue(
+        &self,
+        queue: PlayQueue,
+        entry: Option<ItemId>,
+        mode: StartMode,
+        following: bool,
+    ) {
+        if queue.items.is_empty() {
+            crate::notify::message(&crate::i18n::gettext("Nothing to play"));
+            return;
+        }
+        let index = queue
+            .items
+            .iter()
+            .position(|item| entry.is_some() && item.play_queue_item_id == entry)
+            .or_else(|| queue.selected_index())
+            .unwrap_or(0);
+        {
+            let mut state = self.inner.state.borrow_mut();
+            // Whatever was being asked for is overtaken.
+            state.request += 1;
+            state.preloaded = None;
+        }
+        self.inner.set_following(following);
+        self.inner.set_queue(queue, index, None);
+        self.inner.start(index, mode);
+    }
+
+    /// The queue that plays and the entry of it, when the server keeps it.
+    pub fn server_queue(&self) -> Option<(ItemId, Option<ItemId>)> {
+        self.inner.server_queue()
+    }
+
+    /// Fetches the queue again, after someone else changed it.
+    pub fn reload_queue(&self) {
+        self.inner.refresh_queue();
+    }
+
+    /// Whether this player plays along with another one.
+    pub fn is_following(&self) -> bool {
+        self.inner.state.borrow().following
+    }
+
+    /// Sets what takes the buttons while playing along.
+    pub fn set_forward(&self, forward: impl Fn(Transport) -> bool + 'static) {
+        self.inner.forward.replace(Some(Rc::new(forward)));
+    }
+
+    /// Does what a button does, also while playing along: this is how
+    /// what the leading player does is done here.
+    pub fn apply(&self, transport: Transport) {
+        if !self.is_playing() {
+            return;
+        }
+        match transport {
+            Transport::Play => self.inner.set_pause(false),
+            Transport::Pause => self.inner.set_pause(true),
+            Transport::Next => self.inner.end_with(EndAction::Advance),
+            Transport::Previous => self.inner.end_with(EndAction::Previous),
+            Transport::Seek(position) => self.inner.seek_to(position),
+            Transport::Index(index) => {
+                if index != self.queue_index() {
+                    self.inner.end_with(EndAction::Index(index));
+                }
+            }
+        }
+    }
+
+    /// Where playback is right now, in milliseconds, asked of mpv itself:
+    /// [`Player::position`] is only as new as its last report. `None`
+    /// until something plays.
+    pub fn exact_position(&self) -> Option<f64> {
+        self.inner.exact_position().map(|(position, _)| position * 1000.0)
+    }
+
+    /// Plays `factor` times as fast as it otherwise would, to get in step
+    /// with a player that is played along with.
+    pub fn steer(&self, factor: f64) {
+        let speed = {
+            let mut state = self.inner.state.borrow_mut();
+            if state.steer == factor {
+                return;
+            }
+            state.steer = factor;
+            state.effective_speed()
+        };
+        self.inner.set_mpv("speed", speed);
+    }
+
+    /// What [`Player::steer`] last set.
+    pub fn steering(&self) -> f64 {
+        self.inner.state.borrow().steer
+    }
+
+    /// The file to play of an item that comes in several.
+    pub fn prefer_file(&self, item: ItemId, file: ItemId) {
+        self.inner.state.borrow_mut().version = Some((item, file));
+    }
+
+    pub fn repeat_mode(&self) -> Repeat {
+        let state = self.inner.state.borrow();
+        match (state.repeat, state.repeat_all) {
+            (true, _) => Repeat::One,
+            (false, true) => Repeat::All,
+            (false, false) => Repeat::None,
+        }
+    }
+
+    /// Repeats the item that plays, the whole queue, or nothing.
+    pub fn set_repeat_mode(&self, mode: Repeat) {
+        self.inner.state.borrow_mut().repeat_all = mode == Repeat::All;
+        self.set_repeat(mode == Repeat::One);
+    }
+
+    /// Tells the server now where playback is.
+    pub fn report(&self) {
+        let paused = self.is_paused();
+        self.inner.report_timeline(if paused {
+            PlaybackState::Paused
+        } else {
+            PlaybackState::Playing
+        });
+    }
+
     /// Answers [`Event::AskResume`] for the current queue entry.
     pub fn start_current(&self, mode: StartMode) {
         let index = self.inner.state.borrow().index;
@@ -543,6 +720,9 @@ impl Player {
 
     /// Jumps to another entry of the queue.
     pub fn play_index(&self, index: usize) {
+        if self.inner.forwarded(Transport::Index(index)) {
+            return;
+        }
         if self.is_playing() {
             self.inner.end_with(EndAction::Index(index));
         } else {
@@ -554,38 +734,52 @@ impl Player {
 
     pub fn play_pause(&self) {
         if self.is_playing() {
-            let paused = self.is_paused();
-            self.inner.set_pause(!paused);
+            if self.is_paused() {
+                self.resume();
+            } else {
+                self.pause();
+            }
         }
     }
 
     pub fn pause(&self) {
-        if self.is_playing() {
+        if self.is_playing() && !self.inner.forwarded(Transport::Pause) {
             self.inner.set_pause(true);
         }
     }
 
     pub fn resume(&self) {
-        if self.is_playing() {
+        if self.is_playing() && !self.inner.forwarded(Transport::Play) {
             self.inner.set_pause(false);
         }
     }
 
+    /// Ends playback here. What is played along with goes on where it is.
     pub fn stop(&self) {
         self.inner.end_with(EndAction::Stop);
     }
 
     pub fn next(&self) {
-        self.inner.end_with(EndAction::Advance);
+        if !self.inner.forwarded(Transport::Next) {
+            self.inner.end_with(EndAction::Advance);
+        }
     }
 
     pub fn previous(&self) {
-        self.inner.end_with(EndAction::Previous);
+        if !self.inner.forwarded(Transport::Previous) {
+            self.inner.end_with(EndAction::Previous);
+        }
     }
 
     /// Seeks relative to the current position, in seconds.
     pub fn seek_by(&self, seconds: i32) {
-        if self.is_playing() {
+        if !self.is_playing() {
+            return;
+        }
+        if self.is_following() {
+            let position = self.position() as i64 + i64::from(seconds) * 1000;
+            self.seek_to(position.max(0) as u64);
+        } else {
             self.inner
                 .command("seek", &[&seconds.to_string(), "relative"]);
         }
@@ -593,16 +787,8 @@ impl Player {
 
     /// Seeks to a position in milliseconds.
     pub fn seek_to(&self, position: u64) {
-        let base = self
-            .inner
-            .state
-            .borrow()
-            .current
-            .as_ref()
-            .map(|playing| playing.base);
-        if let Some(base) = base {
-            self.inner
-                .set_mpv("playback-time", base + position as f64 / 1000.0);
+        if !self.inner.forwarded(Transport::Seek(position)) {
+            self.inner.seek_to(position);
         }
     }
 
@@ -618,9 +804,17 @@ impl Player {
             .and_then(|playing| playing.segment);
         match segment {
             Some(segment) if segment.kind == SegmentKind::Outro && self.has_next() => self.next(),
-            Some(segment) => self
-                .inner
-                .set_mpv("playback-time", segment.end as f64 / 1000.0),
+            Some(segment) => {
+                // A segment is told in the time of the file.
+                let base = self
+                    .inner
+                    .state
+                    .borrow()
+                    .current
+                    .as_ref()
+                    .map_or(0.0, |playing| playing.base);
+                self.seek_to(segment.end.saturating_sub((base * 1000.0) as u64));
+            }
             None => {}
         }
     }
@@ -661,8 +855,9 @@ impl Player {
     pub fn set_speed(&self, speed: f64) {
         let speed = (speed * 100.0).round() / 100.0;
         let speed = speed.clamp(0.5, 2.0);
-        self.inner.set_mpv("speed", speed);
         let changed = std::mem::replace(&mut self.inner.state.borrow_mut().speed, speed) != speed;
+        let effective = self.inner.state.borrow().effective_speed();
+        self.inner.set_mpv("speed", effective);
         if changed {
             self.inner.emit(Event::SpeedChanged(speed));
         }
@@ -747,11 +942,20 @@ impl Player {
         let mut item = playing.item.clone();
         item.duration = playing.loading.duration.or(item.duration);
         let position = ((playing.position + playing.base) * 1000.0) as u64;
-        let (loading, session) = (playing.loading, playing.session);
+        let (loading, session, reports) = (playing.loading, playing.session, playing.reports);
         runtime::run(async move {
             let farewell = async {
+                if !reports {
+                    return;
+                }
                 if let Err(err) = server
-                    .update_timeline(&item, position, PlaybackState::Stopped, session.as_deref())
+                    .update_timeline(
+                        &item,
+                        position,
+                        PlaybackState::Stopped,
+                        session.as_deref(),
+                        &Default::default(),
+                    )
                     .await
                 {
                     log::warn!("Could not report the playback position: {err}");
@@ -882,6 +1086,51 @@ impl Inner {
         self.set_mpv("pause", pause);
     }
 
+    /// Seeks to a position in milliseconds into the item.
+    fn seek_to(&self, position: u64) {
+        let base = self
+            .state
+            .borrow()
+            .current
+            .as_ref()
+            .map(|playing| playing.base);
+        if let Some(base) = base {
+            self.set_mpv("playback-time", base + position as f64 / 1000.0);
+        }
+    }
+
+    /// Hands what a button asks to whoever leads, while playing along.
+    /// `true` when it was handed over, and is not to be done here.
+    fn forwarded(&self, transport: Transport) -> bool {
+        if !self.state.borrow().following {
+            return false;
+        }
+        let forward = self.forward.borrow().clone();
+        forward.is_some_and(|forward| forward(transport))
+    }
+
+    fn set_following(&self, following: bool) {
+        let speed = {
+            let mut state = self.state.borrow_mut();
+            if state.following == following {
+                return;
+            }
+            state.following = following;
+            state.steer = 1.0;
+            state.effective_speed()
+        };
+        self.set_mpv("speed", speed);
+        self.emit(Event::Following(following));
+    }
+
+    /// Seconds into the item as mpv has it now, and when that was asked.
+    fn exact_position(&self) -> Option<(f64, Instant)> {
+        let state = self.state.borrow();
+        let playing = state.current.as_ref().filter(|playing| playing.started)?;
+        let time = self.mpv.get()?.get_property::<f64>("time-pos").ok()?;
+        Some((item_time(time, playing.base), Instant::now()))
+    }
+
     fn apply_volume(&self) {
         self.set_mpv("volume", i64::from(self.settings.int("volume-level")));
     }
@@ -966,7 +1215,9 @@ impl Inner {
             item
         };
 
-        if mode == StartMode::Ask && item.view_offset != 0 {
+        // Where to start is not up to who plays along.
+        let following = self.state.borrow().following;
+        if mode == StartMode::Ask && item.view_offset != 0 && !following {
             // With all that is known of the item, for the page that asks to
             // tell about it.
             let known = self.state.borrow().preloaded.clone();
@@ -1090,11 +1341,14 @@ impl Inner {
                 StartMode::Resume => loading.view_offset as f64 / 1000.0,
                 StartMode::Ask | StartMode::Beginning => 0.0,
             };
+        let reports = !self.state.borrow().following;
         self.state.borrow_mut().current = Some(Playing {
             item,
             loading,
             session,
             position: 0.0,
+            position_at: Instant::now(),
+            reports,
             base,
             segment: None,
             intro_skipped: false,
@@ -1124,7 +1378,7 @@ impl Inner {
         self.apply_volume();
         let (speed, muted) = {
             let state = self.state.borrow();
-            (state.speed, state.muted)
+            (state.effective_speed(), state.muted)
         };
         self.set_mpv("speed", speed);
         self.set_mpv("mute", muted);
@@ -1197,6 +1451,19 @@ impl Inner {
             self.emit(Event::Started {
                 item: Box::new(item),
                 video,
+            });
+        } else {
+            // After a jump: who plays along hears at once where it went.
+            let paused = self
+                .state
+                .borrow()
+                .current
+                .as_ref()
+                .is_some_and(|playing| playing.paused);
+            self.report_timeline(if paused {
+                PlaybackState::Paused
+            } else {
+                PlaybackState::Playing
             });
         }
     }
@@ -1284,6 +1551,7 @@ impl Inner {
                 return;
             };
             playing.position = position;
+            playing.position_at = Instant::now();
             let ui = playing.started && (position - playing.last_ui_update).abs() > UI_INTERVAL;
             if ui {
                 playing.last_ui_update = position;
@@ -1323,9 +1591,11 @@ impl Inner {
         };
         if started {
             self.emit(Event::Paused(paused));
-            if paused {
-                self.report_timeline(PlaybackState::Paused);
-            }
+            self.report_timeline(if paused {
+                PlaybackState::Paused
+            } else {
+                PlaybackState::Playing
+            });
         }
     }
 
@@ -1355,20 +1625,24 @@ impl Inner {
         self.send_timeline(&playing, PlaybackState::Stopped);
         self.end_transcode_session(&playing);
 
-        let (index, length) = {
+        let (index, length, repeat_all) = {
             let state = self.state.borrow();
             (
                 state.index,
                 state.queue.as_ref().map_or(0, |queue| queue.items.len()),
+                state.repeat_all,
             )
         };
-        let next = next_after(playing.end_action, index, length, failed);
+        let next = next_after(playing.end_action, index, length, failed, repeat_all);
         match next {
             Some((index, mode)) => {
                 self.emit(Event::QueueChanged);
                 self.start(index, mode);
             }
-            None => self.emit(Event::Stopped),
+            None => {
+                self.emit(Event::Stopped);
+                self.set_following(false);
+            }
         }
     }
 
@@ -1480,55 +1754,70 @@ mod tests {
     #[test]
     fn a_finished_item_is_followed_by_the_next_until_the_queue_ends() {
         assert_eq!(
-            next_after(EndAction::Advance, 0, 3, false),
+            next_after(EndAction::Advance, 0, 3, false, false),
             Some((1, StartMode::Ask))
         );
-        assert_eq!(next_after(EndAction::Advance, 2, 3, false), None);
+        assert_eq!(next_after(EndAction::Advance, 2, 3, false, false), None);
+    }
+
+    #[test]
+    fn a_queue_that_repeats_starts_over_after_its_last_entry() {
+        assert_eq!(
+            next_after(EndAction::Advance, 2, 3, false, true),
+            Some((0, StartMode::Beginning))
+        );
+        assert_eq!(
+            next_after(EndAction::Advance, 0, 3, false, true),
+            Some((1, StartMode::Ask))
+        );
+        // Not when the last one could not be played.
+        assert_eq!(next_after(EndAction::Advance, 2, 3, true, true), None);
+        assert_eq!(next_after(EndAction::Stop, 2, 3, false, true), None);
     }
 
     #[test]
     fn a_failed_item_does_not_run_through_the_queue() {
-        assert_eq!(next_after(EndAction::Advance, 0, 3, true), None);
+        assert_eq!(next_after(EndAction::Advance, 0, 3, true, false), None);
     }
 
     #[test]
     fn previous_stops_at_the_start() {
         assert_eq!(
-            next_after(EndAction::Previous, 2, 3, false),
+            next_after(EndAction::Previous, 2, 3, false, false),
             Some((1, StartMode::Ask))
         );
-        assert_eq!(next_after(EndAction::Previous, 0, 3, false), None);
+        assert_eq!(next_after(EndAction::Previous, 0, 3, false, false), None);
     }
 
     #[test]
     fn jumping_needs_an_existing_entry() {
         assert_eq!(
-            next_after(EndAction::Index(2), 0, 3, false),
+            next_after(EndAction::Index(2), 0, 3, false, false),
             Some((2, StartMode::Ask))
         );
-        assert_eq!(next_after(EndAction::Index(3), 0, 3, false), None);
+        assert_eq!(next_after(EndAction::Index(3), 0, 3, false, false), None);
     }
 
     #[test]
     fn restart_and_replace_keep_their_start_position() {
         assert_eq!(
-            next_after(EndAction::Restart(42_000), 1, 3, false),
+            next_after(EndAction::Restart(42_000), 1, 3, false, false),
             Some((1, StartMode::At(42_000)))
         );
         assert_eq!(
-            next_after(EndAction::Replace(StartMode::Beginning), 1, 3, false),
+            next_after(EndAction::Replace(StartMode::Beginning), 1, 3, false, false),
             Some((1, StartMode::Beginning))
         );
         // A failure of the old file does not cancel what was requested next.
         assert_eq!(
-            next_after(EndAction::Replace(StartMode::Resume), 1, 3, true),
+            next_after(EndAction::Replace(StartMode::Resume), 1, 3, true, false),
             Some((1, StartMode::Resume))
         );
     }
 
     #[test]
     fn stop_ends_playback() {
-        assert_eq!(next_after(EndAction::Stop, 0, 3, false), None);
+        assert_eq!(next_after(EndAction::Stop, 0, 3, false, false), None);
     }
     #[test]
     fn an_item_counts_from_where_it_starts_in_its_file() {

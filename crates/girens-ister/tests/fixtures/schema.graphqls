@@ -1,4 +1,28 @@
 type Query {
+    "Whether this server has photos at all, and the optional extras (uploads, map, place names) the clients may offer."
+    photoConfig: PhotoConfig!
+    """
+    The timeline as month buckets, newest first: a count per month, so a client can lay out the
+    whole scrollbar before it has loaded a single photo. Default scope: the caller's own photos.
+    """
+    photoTimelineBuckets(filter: PhotoFilterInput): [PhotoBucket!]!
+    "The photos of one month (yyyy-MM) of the timeline, newest first."
+    photoTimeline(filter: PhotoFilterInput, month: String!): [Photo!]!
+    "The newest photos of a filter, for a shelf; limit defaults to 30, at most 200."
+    recentPhotos(filter: PhotoFilterInput, limit: Int): [Photo!]!
+    "One photo; null when it does not exist or the caller may not see it."
+    photo(id: ID!): Photo
+    "Every folder that holds photos of the scope (MINE by default, or SHARED), with a count and a cover."
+    photoFolders(scope: PhotoScope): [PhotoFolder!]!
+    "The albums the caller owns or is a member of, newest first."
+    photoAlbums: [PhotoAlbum!]!
+    photoAlbum(id: ID!): PhotoAlbum
+    "The places the photos of a filter were taken in, most photos first. Empty without a geocoder."
+    photoPlaces(filter: PhotoFilterInput): [PhotoPlaceCount!]!
+    "Photos with coordinates as map markers, clustered for a zoom level; give the visible bounds in the filter."
+    photoMapClusters(filter: PhotoFilterInput, zoom: Int!): [PhotoCluster!]!
+    "Admin only. The top-level folders of the photo libraries and who each belongs to."
+    photoRoots: [PhotoRoot!]!
     """
     Admin only. What an item's artwork of one type could be: the images the server has (local
     files, the scan's download, the generated video frame, uploads) plus the alternatives TMDB offers.
@@ -202,6 +226,27 @@ enum MetadataRefreshMode {
 }
 
 type Mutation {
+    "Marks photos as favourite (or not) for the caller; returns how many were changed."
+    setPhotoFavorite(ids: [ID!]!, favorite: Boolean!): Int!
+    "Moves photos to the trash; returns the ids that were moved (the ones the caller may delete)."
+    trashPhotos(ids: [ID!]!): [ID!]!
+    restorePhotos(ids: [ID!]!): [ID!]!
+    "Deletes trashed photos for good, ahead of the retention; without ids the caller's whole trash. Returns the count."
+    purgePhotos(ids: [ID!]): Int!
+    createPhotoAlbum(name: String!): PhotoAlbum!
+    renamePhotoAlbum(id: ID!, name: String!): PhotoAlbum
+    "Owner only. Photos that live in the album's own folder go to the trash; referenced photos stay."
+    deletePhotoAlbum(id: ID!): Boolean!
+    "photoId null = back to the newest photo."
+    setPhotoAlbumCover(id: ID!, photoId: ID): PhotoAlbum
+    "Adds references to photos the caller can see; needs contributor rights. Returns how many were new."
+    addPhotosToAlbum(albumId: ID!, photoIds: [ID!]!): Int!
+    removePhotosFromAlbum(albumId: ID!, photoIds: [ID!]!): Int!
+    "Adds a member, changes their role, or (role null) removes them. Owner and managers."
+    setPhotoAlbumMember(albumId: ID!, userId: ID!, role: PhotoAlbumRole): Boolean!
+    leavePhotoAlbum(albumId: ID!): Boolean!
+    "Admin only. Hands a scanned folder to one user, to everybody (visibleToAll), or to nobody."
+    setPhotoRootOwner(rootId: ID!, userId: ID, visibleToAll: Boolean): PhotoRoot!
     "Admin only. Marks a stored image as the one to show for its item and type; clears the previous choice."
     selectImage(imageId: ID!): Image!
     """
@@ -240,8 +285,9 @@ type Mutation {
     anchorPositionMs/anchorServerTimeMs: optional shared-timeline anchor for listen-along tight sync — "the playing
     device was at anchorPositionMs at server-clock time anchorServerTimeMs" (the client converts its local clock using
     the offset it measured against GET /time). Followers extrapolate the leader position locally from the anchor.
+    volume: the playing device's output volume, 0-100, so a remote control can show it; omit when the client cannot tell.
     """
-    updatePlayQueue(id: ID!, progressInMilliseconds: Int!, playQueueItemId: ID!, streamSettings: StreamSettingsInput, playState: PlayState, deviceId: ID, anchorPositionMs: Int, anchorServerTimeMs: Float, repeatMode: RepeatMode): PlayQueue
+    updatePlayQueue(id: ID!, progressInMilliseconds: Int!, playQueueItemId: ID!, streamSettings: StreamSettingsInput, playState: PlayState, deviceId: ID, anchorPositionMs: Int, anchorServerTimeMs: Float, repeatMode: RepeatMode, volume: Int): PlayQueue
     movePlayQueueItem(playQueueId: ID!, playQueueItemId: ID!, afterPlayQueueItemId: ID): PlayQueue!
     removePlayQueueItem(playQueueId: ID!, playQueueItemId: ID!): PlayQueue!
     addPlayQueueItem(playQueueId: ID!, mediaType: MediaType!, mediaId: ID!, afterPlayQueueItemId: ID): PlayQueue!
@@ -339,7 +385,7 @@ type Mutation {
     client regardless of which node it is connected to. Returns whether an active session for the
     queue was known and the command was accepted.
     """
-    sendPlaybackCommand(playQueueId: ID!, command: PlaybackCommandType!, positionInMilliseconds: Int, playQueueItemId: ID, repeatMode: RepeatMode): Boolean!
+    sendPlaybackCommand(playQueueId: ID!, command: PlaybackCommandType!, positionInMilliseconds: Int, playQueueItemId: ID, repeatMode: RepeatMode, volume: Int): Boolean!
     """
     Registers (active: true) or deregisters (active: false) this device as a follower of a live
     playback session: the device plays the same queue along and the following user's watch status
@@ -532,6 +578,11 @@ enum PlaybackCommandType {
     "Switch the playing client's repeat mode to repeatMode; every controller then shows it."
     SET_REPEAT
     """
+    Set the playing device's output volume to volume (0-100); it reports the result back on its
+    next heartbeat. sendPlaybackCommand refuses the command without a volume.
+    """
+    SET_VOLUME
+    """
     End the whole session: the playing client tears down its queue and re-publishes STOP so
     listening-along devices stop too. Sent by a remote control or by the playing client itself.
     """
@@ -562,6 +613,8 @@ type PlaybackCommand {
     targetDeviceId: String
     "SET_REPEAT: the requested repeat mode."
     repeatMode: RepeatMode
+    "SET_VOLUME: the requested output volume, 0-100."
+    volume: Int
     timestamp: String!
 }
 
@@ -741,6 +794,8 @@ type PlaybackSession {
     anchorServerTimeMs: Float
     "Repeat mode of the playing client; null for clients that don't report one."
     repeatMode: RepeatMode
+    "Output volume of the playing device, 0-100; null for clients that don't report one."
+    volume: Int
     "PLAYBACK for play-queue sessions; READING/GAME for activity sessions, which carry no timeline."
     activityKind: ActivityKind!
     "Reading progress of an activity session, 0.0-1.0; null for playback and games."
@@ -990,6 +1045,8 @@ enum LibraryType {
     COMIC
     "Emulator ROMs, PS3 folders, PC and Steam games; played on the client, saves synced through the server."
     GAME
+    "Personal photos and videos made with a camera; owned per user, browsed through the photo* queries."
+    PHOTO
 }
 
 enum MediaType {
@@ -2012,4 +2069,178 @@ type WatchStatus {
     createdAt: String!
     "When the play last progressed (ISO-8601); doubles as the played-at moment."
     updatedAt: String!
+}
+
+enum PhotoKind {
+    IMAGE
+    VIDEO
+    "A still with a short motion clip (Apple live photo, Google motion photo)."
+    LIVE
+}
+
+enum PhotoScope {
+    "Photos in the caller's own folders."
+    MINE
+    "Photos in folders shared with everybody."
+    SHARED
+    "One album; needs albumId."
+    ALBUM
+    "Everything the caller may see."
+    ALL
+    "The caller's trash."
+    TRASH
+}
+
+enum PhotoAlbumRole {
+    VIEWER
+    "May also add photos, and remove the ones they added."
+    CONTRIBUTOR
+    "May also manage members and remove anybody's photos."
+    MANAGER
+}
+
+input PhotoFilterInput {
+    scope: PhotoScope
+    albumId: ID
+    "Exact folder, relative to its directory (see PhotoFolder.path)."
+    folder: String
+    directoryId: ID
+    favorite: Boolean
+    kind: PhotoKind
+    placeId: ID
+    "Local date-time bounds on the shot date (ISO-8601 without zone); from inclusive, to exclusive."
+    from: String
+    to: String
+    "Case-insensitive part of the file name."
+    fileName: String
+    "Map bounds; west > east for a view across the antimeridian."
+    south: Float
+    west: Float
+    north: Float
+    east: Float
+}
+
+type PhotoConfig {
+    "A photo library is configured."
+    available: Boolean!
+    "The node photo uploads (/photo-upload) go to; null when uploading is not possible."
+    uploadNodeUrl: String
+    "Raster tile URL template ({z}/{x}/{y}) for the map; null = show no map."
+    mapTileUrl: String
+    mapAttribution: String
+    "A geocoder is configured, so photos get place names."
+    placesEnabled: Boolean!
+    trashRetentionDays: Int!
+}
+
+type PhotoBucket {
+    "yyyy-MM"
+    month: String!
+    count: Int!
+}
+
+type Photo {
+    id: ID!
+    kind: PhotoKind!
+    "Local date-time of the shot (ISO-8601 without zone)."
+    takenAt: String!
+    takenAtOffsetMinutes: Int
+    "Pixel size as displayed (orientation applied); null until the file was read."
+    width: Int
+    height: Int
+    durationMs: Float
+    blurHash: String
+    favorite: Boolean!
+    fileName: String!
+    folder: String!
+    sizeBytes: Float!
+    mimeType: String
+    make: String
+    model: String
+    lens: String
+    fNumber: Float
+    exposureTime: String
+    iso: Int
+    focalLength: Float
+    latitude: Float
+    longitude: Float
+    altitude: Float
+    place: PhotoPlace
+    "The node that serves /photo/{id}/thumb, /full, /original and /motion."
+    nodeUrl: String!
+    "A video's media file, to stream through /hls/{mediaFileId}; null for stills."
+    mediaFileId: ID
+    "False while the file is still being read, or when it cannot be decoded: there is no picture to show."
+    hasPreview: Boolean!
+    "Whether a browser decodes the original itself; otherwise /full renders a JPEG."
+    browserDecodable: Boolean!
+    trashedAt: String
+    "Whether the caller may move this photo to the trash."
+    canDelete: Boolean!
+    uploadedBy: ShareableUser
+    "The caller's albums this photo is in."
+    albums: [PhotoAlbum!]!
+}
+
+type PhotoPlace {
+    id: ID!
+    name: String!
+    state: String
+    country: String
+    countryCode: String
+    latitude: Float!
+    longitude: Float!
+}
+
+type PhotoPlaceCount {
+    place: PhotoPlace!
+    count: Int!
+    cover: Photo
+}
+
+type PhotoCluster {
+    latitude: Float!
+    longitude: Float!
+    count: Int!
+    sample: Photo
+}
+
+type PhotoFolder {
+    directoryId: ID!
+    "Relative to the directory root, e.g. anna/2024/05; empty for loose files."
+    path: String!
+    count: Int!
+    cover: Photo
+}
+
+type PhotoAlbum {
+    id: ID!
+    name: String!
+    owner: ShareableUser!
+    isOwner: Boolean!
+    "The caller's role; null for the owner."
+    role: PhotoAlbumRole
+    canContribute: Boolean!
+    canManage: Boolean!
+    photoCount: Int!
+    cover: Photo
+    members: [PhotoAlbumMember!]!
+    createdAt: String!
+}
+
+type PhotoAlbumMember {
+    user: ShareableUser!
+    role: PhotoAlbumRole!
+}
+
+type PhotoRoot {
+    id: ID!
+    "Folder relative to its directory; empty for files loose in the directory root."
+    name: String!
+    directory: Directory!
+    owner: ShareableUser
+    visibleToAll: Boolean!
+    "Set for the folder of an album; such a root cannot be assigned."
+    albumName: String
+    photoCount: Int!
 }

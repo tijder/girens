@@ -27,6 +27,8 @@ src/messages.rs
 src/notify.rs
 src/player/mod.rs
 src/player/streams.rs
+src/remote/mod.rs
+src/remote/plex.rs
 src/session.rs
 src/sync.rs
 src/util.rs
@@ -41,6 +43,7 @@ src/views/photo_view.rs
 src/views/player_view.rs
 src/views/playlist_dialog.rs
 src/views/preferences.rs
+src/views/remote.rs
 src/views/profile_dialog.rs
 src/views/search_view.rs
 src/views/section_view.rs

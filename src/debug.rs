@@ -153,6 +153,66 @@ pub fn after_connect(window: &crate::window::PlexWindow) {
             });
         }
     }
+    // `GIRENS_DEBUG_REMOTE="sessions@10;follow@12"`: what to do with the
+    // other players of an Ister server, and after how many seconds; see
+    // `Link::debug`.
+    if let Ok(spec) = std::env::var("GIRENS_DEBUG_REMOTE") {
+        for step in spec.split(';') {
+            let Some((command, at)) = step.rsplit_once('@') else {
+                continue;
+            };
+            let (command, at) = (command.trim().to_owned(), at.trim().parse().unwrap_or(0));
+            glib::timeout_add_local_once(Duration::from_secs(at), move || {
+                if let Some(link) = crate::remote::Link::current() {
+                    link.debug(&command);
+                }
+                crate::views::remote::debug(&command);
+            });
+        }
+    }
+    // `GIRENS_DEBUG_PLEX="GET /clients@8;GET /player/timeline/poll?wait=0|x-plex-target-client-identifier=abc@9"`:
+    // asks the Plex server in use and prints what it says, tokens left out.
+    if let Ok(spec) = std::env::var("GIRENS_DEBUG_PLEX") {
+        for step in spec.split(';') {
+            let Some((request, at)) = step.rsplit_once('@') else {
+                continue;
+            };
+            let (request, at) = (request.trim().to_owned(), at.trim().parse().unwrap_or(0));
+            glib::timeout_add_local_once(Duration::from_secs(at), move || {
+                let Some(server) = crate::session::Session::current()
+                    .server()
+                    .and_then(|server| server.as_plex().cloned())
+                else {
+                    eprintln!("plex: no Plex server in use");
+                    return;
+                };
+                glib::spawn_future_local(async move {
+                    let shown = request.clone();
+                    let answer = crate::runtime::run(async move {
+                        let mut parts = request.split('|');
+                        let line = parts.next().unwrap_or_default();
+                        let (method, target) = line.split_once(' ').unwrap_or(("GET", line));
+                        let (path, query) = target.split_once('?').unwrap_or((target, ""));
+                        let params: Vec<(&str, &str)> = query
+                            .split('&')
+                            .filter_map(|pair| pair.split_once('='))
+                            .collect();
+                        let headers: Vec<(&str, &str)> =
+                            parts.filter_map(|pair| pair.split_once('=')).collect();
+                        let method = method.parse().unwrap_or(reqwest::Method::GET);
+                        server.raw(method, path, &params, &headers, None).await
+                    })
+                    .await;
+                    match answer {
+                        Ok((status, body)) => {
+                            eprintln!("plex: {shown} -> {status}\n{}", hide_tokens(&body))
+                        }
+                        Err(err) => eprintln!("plex: {shown} -> {err}"),
+                    }
+                });
+            });
+        }
+    }
     account_step(window);
     if let Ok(dialog) = std::env::var("GIRENS_DEBUG_OPEN") {
         window.debug_open(&dialog);
@@ -166,4 +226,23 @@ pub fn after_connect(window: &crate::window::PlexWindow) {
     {
         window.debug_select_sidebar_row(row);
     }
+}
+
+/// `text` without what follows `token=` or `"…Token":` in it.
+fn hide_tokens(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.to_ascii_lowercase().find("token") {
+        let (before, after) = rest.split_at(at + 5);
+        out.push_str(before);
+        let skip = after
+            .char_indices()
+            .skip_while(|(_, c)| matches!(c, '"' | ':' | '=' | ' ' | '\\'))
+            .find(|(_, c)| matches!(c, '"' | '&' | ' ' | ',' | '<' | '>'))
+            .map_or(after.len(), |(index, _)| index);
+        out.push_str("=<hidden>");
+        rest = &after[skip..];
+    }
+    out.push_str(rest);
+    out.chars().take(6000).collect()
 }

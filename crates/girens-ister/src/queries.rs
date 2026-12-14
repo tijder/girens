@@ -392,9 +392,12 @@ pub const ADD_PLAYLIST_ITEM: &str = "mutation AddPlaylistItem($playlist: ID!, $i
 
 /// Reports the position; also what keeps the session of the player alive.
 pub const UPDATE_PLAY_QUEUE: &str = "mutation UpdatePlayQueue($id: ID!, $item: ID!, $progress: Int!, \
-     $settings: StreamSettingsInput, $state: PlayState, $device: ID) { \
+     $settings: StreamSettingsInput, $state: PlayState, $device: ID, $anchorPosition: Int, \
+     $anchorTime: Float, $repeat: RepeatMode, $volume: Int) { \
      updatePlayQueue(id: $id, playQueueItemId: $item, progressInMilliseconds: $progress, \
-     streamSettings: $settings, playState: $state, deviceId: $device) { id } }";
+     streamSettings: $settings, playState: $state, deviceId: $device, \
+     anchorPositionMs: $anchorPosition, anchorServerTimeMs: $anchorTime, repeatMode: $repeat, \
+     volume: $volume) { id } }";
 
 pub const MARK_PLAYED: &str = "mutation MarkPlayed($type: MediaType!, $id: ID!) { \
      markPlayed(mediaType: $type, mediaId: $id) { id } }";
@@ -409,6 +412,164 @@ pub const SET_RATING: &str = "mutation SetRating($type: RatingMediaType!, $id: I
      setRating(mediaType: $type, mediaId: $id, rating: $rating) }";
 
 /// Every document, for the tests.
+/// [`UPDATE_PLAY_QUEUE`] for a server from before 6.3, which does not know
+/// of the volume.
+pub const UPDATE_PLAY_QUEUE_PLAIN: &str = "mutation UpdatePlayQueue($id: ID!, $item: ID!, \
+     $progress: Int!, $settings: StreamSettingsInput, $state: PlayState, $device: ID, \
+     $anchorPosition: Int, $anchorTime: Float, $repeat: RepeatMode) { \
+     updatePlayQueue(id: $id, playQueueItemId: $item, progressInMilliseconds: $progress, \
+     streamSettings: $settings, playState: $state, deviceId: $device, \
+     anchorPositionMs: $anchorPosition, anchorServerTimeMs: $anchorTime, repeatMode: $repeat) \
+     { id } }";
+
+// Devices, what plays where, and playing along
+//
+// A server from before 6.3 does not know of the volume and refuses a
+// document that names it, so those that do come without it as well.
+
+/// Only a server that knows of the volume takes this.
+pub const KNOWS_VOLUME: &str =
+    "query KnowsVolume { serverActivitySnapshot { nowPlaying { volume } } }";
+
+macro_rules! session {
+    () => {
+        "fragment Session on PlaybackSession { playQueueId playQueueItemId userId userName \
+         mediaType mediaId title durationInMilliseconds mediaFileId artworkImageId \
+         progressInMilliseconds playState updatedAt controllable followerCount deviceId \
+         deviceName anchorPositionMs anchorServerTimeMs repeatMode volume activityKind }"
+    };
+}
+macro_rules! session_plain {
+    () => {
+        "fragment Session on PlaybackSession { playQueueId playQueueItemId userId userName \
+         mediaType mediaId title durationInMilliseconds mediaFileId artworkImageId \
+         progressInMilliseconds playState updatedAt controllable followerCount deviceId \
+         deviceName anchorPositionMs anchorServerTimeMs repeatMode activityKind }"
+    };
+}
+macro_rules! device {
+    () => {
+        "fragment Device on Device { deviceId name platform online lastSeenAt }"
+    };
+}
+macro_rules! sharing {
+    () => {
+        "fragment Sharing on PlaybackSharingSettings { nowPlayingScope controlScope \
+         nowPlayingAllowedUserIds controlAllowedUserIds }"
+    };
+}
+
+pub const REGISTER_DEVICE: &str = document!(
+    "mutation RegisterDevice($device: ID!, $name: String!) { \
+     registerDevice(deviceId: $device, name: $name, platform: LINUX) { ...Device } }",
+    device
+);
+
+pub const PING_DEVICE: &str =
+    "mutation PingDevice($device: ID!) { pingDevice(deviceId: $device) }";
+
+pub const RENAME_DEVICE: &str = document!(
+    "mutation RenameDevice($device: ID!, $name: String!) { \
+     renameDevice(deviceId: $device, name: $name) { ...Device } }",
+    device
+);
+
+pub const REMOVE_DEVICE: &str =
+    "mutation RemoveDevice($device: ID!) { removeDevice(deviceId: $device) }";
+
+pub const MY_DEVICES: &str = document!("query MyDevices { myDevices { ...Device } }", device);
+
+pub const SEND_DEVICE_COMMAND: &str = "mutation SendDeviceCommand($device: ID!, \
+     $command: DeviceCommandType!, $type: MediaType, $id: ID, $start: ID, $queue: ID, \
+     $position: Float, $target: ID) { \
+     sendDeviceCommand(deviceId: $device, command: $command, mediaType: $type, mediaId: $id, \
+     startId: $start, playQueueId: $queue, positionInMilliseconds: $position, \
+     targetDeviceId: $target) }";
+
+pub const DEVICE_COMMANDS: &str = "subscription DeviceCommands($device: ID!) { \
+     deviceCommands(deviceId: $device) { command mediaType mediaId startId playQueueId \
+     positionInMilliseconds targetDeviceId timestamp } }";
+
+pub const NOW_PLAYING: &str = document!(
+    "query NowPlaying { serverActivitySnapshot { nowPlaying { ...Session } } }",
+    session
+);
+
+pub const NOW_PLAYING_CHANGES: &str = document!(
+    "subscription NowPlayingChanges { nowPlaying { ...Session } }",
+    session
+);
+
+pub const NOW_PLAYING_PLAIN: &str = document!(
+    "query NowPlaying { serverActivitySnapshot { nowPlaying { ...Session } } }",
+    session_plain
+);
+
+pub const NOW_PLAYING_CHANGES_PLAIN: &str = document!(
+    "subscription NowPlayingChanges { nowPlaying { ...Session } }",
+    session_plain
+);
+
+pub const SEND_PLAYBACK_COMMAND_PLAIN: &str = "mutation SendPlaybackCommand($queue: ID!, \
+     $command: PlaybackCommandType!, $position: Int, $item: ID, $repeat: RepeatMode) { \
+     sendPlaybackCommand(playQueueId: $queue, command: $command, \
+     positionInMilliseconds: $position, playQueueItemId: $item, repeatMode: $repeat) }";
+
+pub const PLAYBACK_COMMANDS_PLAIN: &str = "subscription PlaybackCommands($queue: ID!) { \
+     playbackCommands(playQueueId: $queue) { command positionInMilliseconds playQueueItemId \
+     targetDeviceId repeatMode timestamp } }";
+
+pub const SEND_PLAYBACK_COMMAND: &str = "mutation SendPlaybackCommand($queue: ID!, \
+     $command: PlaybackCommandType!, $position: Int, $item: ID, $repeat: RepeatMode, \
+     $volume: Int) { \
+     sendPlaybackCommand(playQueueId: $queue, command: $command, \
+     positionInMilliseconds: $position, playQueueItemId: $item, repeatMode: $repeat, \
+     volume: $volume) }";
+
+pub const PLAYBACK_COMMANDS: &str = "subscription PlaybackCommands($queue: ID!) { \
+     playbackCommands(playQueueId: $queue) { command positionInMilliseconds playQueueItemId \
+     targetDeviceId repeatMode volume timestamp } }";
+
+pub const REMOVE_PLAY_QUEUE_ITEM: &str = document!(
+    "mutation RemovePlayQueueItem($queue: ID!, $item: ID!) { \
+     removePlayQueueItem(playQueueId: $queue, playQueueItemId: $item) { ...Queue } }",
+    queue,
+    chapter,
+    podcast_episode,
+    movie,
+    episode,
+    track,
+    image,
+    metadata,
+    status,
+    file_brief
+);
+
+pub const FOLLOW_PLAY_QUEUE: &str = "mutation FollowPlayQueue($queue: ID!, $device: String!, \
+     $active: Boolean!) { \
+     followPlayQueue(playQueueId: $queue, deviceId: $device, active: $active) }";
+
+pub const SESSION_FOLLOWERS: &str = "query SessionFollowers($queue: ID!) { \
+     sessionFollowers(playQueueId: $queue) { userId userName deviceId deviceName since } }";
+
+pub const REMOVE_FOLLOWER: &str = "mutation RemoveFollower($queue: ID!, $user: ID!, \
+     $device: String) { removeFollower(playQueueId: $queue, userId: $user, deviceId: $device) }";
+
+pub const SHARING: &str = document!(
+    "query Sharing { playbackSharingSettings { ...Sharing } shareableUsers { id name } }",
+    sharing
+);
+
+pub const UPDATE_SHARING: &str = document!(
+    "mutation UpdateSharing($input: PlaybackSharingSettingsInput!) { \
+     updatePlaybackSharingSettings(input: $input) { ...Sharing } }",
+    sharing
+);
+
+pub const SET_SESSION_SHARING: &str = "mutation SetSessionSharing($queue: ID!, \
+     $scope: RemoteControlScope, $users: [ID!]) { \
+     setSessionSharing(playQueueId: $queue, controlScope: $scope, allowedUserIds: $users) }";
+
 pub const ALL: &[&str] = &[
     ME,
     LIBRARIES,
@@ -443,8 +604,32 @@ pub const ALL: &[&str] = &[
     ADD_PLAY_QUEUE_ITEM,
     ADD_PLAYLIST_ITEM,
     UPDATE_PLAY_QUEUE,
+    UPDATE_PLAY_QUEUE_PLAIN,
+    KNOWS_VOLUME,
+    NOW_PLAYING_PLAIN,
+    NOW_PLAYING_CHANGES_PLAIN,
+    SEND_PLAYBACK_COMMAND_PLAIN,
+    PLAYBACK_COMMANDS_PLAIN,
     MARK_PLAYED,
     PLAYBACK_HISTORY,
     DELETE_WATCH_STATUS,
     SET_RATING,
+    REGISTER_DEVICE,
+    PING_DEVICE,
+    RENAME_DEVICE,
+    REMOVE_DEVICE,
+    MY_DEVICES,
+    SEND_DEVICE_COMMAND,
+    DEVICE_COMMANDS,
+    NOW_PLAYING,
+    NOW_PLAYING_CHANGES,
+    SEND_PLAYBACK_COMMAND,
+    PLAYBACK_COMMANDS,
+    REMOVE_PLAY_QUEUE_ITEM,
+    FOLLOW_PLAY_QUEUE,
+    SESSION_FOLLOWERS,
+    REMOVE_FOLLOWER,
+    SHARING,
+    UPDATE_SHARING,
+    SET_SESSION_SHARING,
 ];

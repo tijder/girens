@@ -91,6 +91,12 @@ impl Session {
                 log::warn!("Could not save the client identifier: {err}");
             }
         }
+        // `GIRENS_DEBUG_DEVICE=<uuid>` has a second copy on the same data
+        // be another device to the server.
+        #[cfg(debug_assertions)]
+        if let Ok(device) = std::env::var("GIRENS_DEBUG_DEVICE") {
+            identifier = device;
+        }
         let session = Rc::new(Self {
             settings: settings.clone(),
             client: ClientInfo {
@@ -175,6 +181,11 @@ impl Session {
 
     /// Identifier of the connected server, or of the one used last when
     /// there is no connection; its cache directory is named after it.
+    /// What this copy of Girens is known by to the servers.
+    pub fn client_identifier(&self) -> &str {
+        &self.client.identifier
+    }
+
     pub fn machine_identifier(&self) -> Option<String> {
         self.server()
             .map(|server| server.machine_identifier().to_owned())

@@ -6,8 +6,10 @@
 
 pub mod auth;
 pub mod download;
+pub mod live;
 mod map;
 mod queries;
+pub mod remote;
 mod server;
 mod wire;
 

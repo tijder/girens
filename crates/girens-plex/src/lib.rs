@@ -3,6 +3,7 @@
 //! Everything is async and independent of GTK.
 
 pub use girens_model::model;
+pub mod companion;
 pub mod myplex;
 pub mod playback;
 pub mod playqueue;

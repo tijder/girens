@@ -10,6 +10,9 @@ impl PlexWindow {
     pub(super) fn setup_player(&self) {
         let imp = self.imp();
         let player = Player::new();
+        // Before the controls, which show what it knows.
+        crate::remote::Link::start(&player);
+        views::remote::setup_button(&imp._remote_button);
 
         imp._player_view.set_player(&player);
         let music_controls = MediaControls::new(&player, false);
