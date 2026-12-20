@@ -1179,8 +1179,12 @@ impl Inner {
         // mpv only tells in its log that the output refused a format.
         request_log(mpv, if formats.is_empty() { c"no" } else { c"v" });
         // Only a sound server knows what the receiver takes. ALSA, which mpv
-        // tries after those, plays the undecoded sound on whatever it opens.
-        self.set_mpv("ao", if formats.is_empty() { "" } else { "pipewire,pulse" });
+        // would try as well, plays the undecoded sound on whatever it opens.
+        // And only over the PulseAudio protocol, which PipeWire answers too,
+        // is a format the output is not set up for refused: mpv's own
+        // PipeWire output opens the stream anyway and then loads it anew
+        // forever ("no target node available"), with the clock running free.
+        self.set_mpv("ao", if formats.is_empty() { "" } else { "pulse" });
         self.set_mpv("audio-spdif", formats);
     }
 
