@@ -15,6 +15,7 @@ use gtk::prelude::*;
 use gtk::{gdk, glib, CompositeTemplate};
 
 use super::{MusicPopoverMenu, QueuePopover};
+use crate::i18n::gettext;
 use crate::player::{Event, Player};
 use crate::session::Session;
 use crate::{images, util};
@@ -184,6 +185,7 @@ struct Parts {
     time_right_labels: Vec<gtk::Label>,
     cover_images: Vec<gtk::Image>,
     windowed_buttons: Vec<gtk::Button>,
+    volume_buttons: Vec<gtk::ScaleButton>,
 }
 
 struct Inner {
@@ -247,7 +249,7 @@ impl MediaControls {
         );
         self.add_labels(&imp._title_label, &imp._subtitle_label);
         self.add_queue_button(&imp._playqueue_button, &imp._cover_image);
-        bind_volume(&imp._volume_button);
+        self.add_volume(&imp._volume_button);
         // Clicking the title or the cover opens the album of the track.
         for widget in [
             imp._label_box.upcast_ref::<gtk::Widget>(),
@@ -318,7 +320,7 @@ impl MediaControls {
             &imp._time_right_label,
         );
         self.add_queue_button(&imp._playqueue_button, &imp._cover_image);
-        bind_volume(&imp._volume_button);
+        self.add_volume(&imp._volume_button);
         let player = self.inner.player.clone();
         imp._skip_backward_button
             .connect_clicked(move |_| player.seek_by(-10));
@@ -392,6 +394,13 @@ impl MediaControls {
         let mut parts = self.inner.parts.borrow_mut();
         parts.title_labels.push(title.clone());
         parts.subtitle_labels.push(subtitle.clone());
+    }
+
+    fn add_volume(&self, button: &gtk::ScaleButton) {
+        bind_volume(button);
+        self.inner.parts.borrow_mut().volume_buttons.push(button.clone());
+        self.inner
+            .show_passed_through(self.inner.player.sound_passed_through());
     }
 
     fn add_close(&self, button: &gtk::Button) {
@@ -487,6 +496,7 @@ impl Inner {
                 self.item.replace(None);
                 self.set_revealed(false);
             }
+            Event::PassedThrough(passed) => self.show_passed_through(*passed),
             _ if self.item.borrow().is_none() => {}
             Event::Paused(paused) => self.show_paused(*paused),
             Event::Position(position) => self.show_position(*position),
@@ -500,6 +510,20 @@ impl Inner {
             | Event::Subtitles(_)
             | Event::Following(_)
             | Event::StreamsChanged => {}
+        }
+    }
+
+    /// Sound that goes to the receiver as it is has its volume set there:
+    /// the button would change nothing.
+    fn show_passed_through(&self, passed: bool) {
+        let tooltip = if passed {
+            gettext("The receiver sets the volume while the sound is passed through")
+        } else {
+            gettext("Volume")
+        };
+        for button in &self.parts.borrow().volume_buttons {
+            button.set_sensitive(!passed);
+            button.set_tooltip_text(Some(&tooltip));
         }
     }
 

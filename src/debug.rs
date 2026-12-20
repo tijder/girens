@@ -193,9 +193,15 @@ pub fn after_connect(window: &crate::window::PlexWindow) {
                         let line = parts.next().unwrap_or_default();
                         let (method, target) = line.split_once(' ').unwrap_or(("GET", line));
                         let (path, query) = target.split_once('?').unwrap_or((target, ""));
-                        let params: Vec<(&str, &str)> = query
+                        // `%26` in a value stands for the `&` that would end it.
+                        let params: Vec<(&str, String)> = query
                             .split('&')
                             .filter_map(|pair| pair.split_once('='))
+                            .map(|(name, value)| (name, value.replace("%26", "&")))
+                            .collect();
+                        let params: Vec<(&str, &str)> = params
+                            .iter()
+                            .map(|(name, value)| (*name, value.as_str()))
                             .collect();
                         let headers: Vec<(&str, &str)> =
                             parts.filter_map(|pair| pair.split_once('=')).collect();

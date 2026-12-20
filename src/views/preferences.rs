@@ -87,6 +87,17 @@ pub fn present_page(parent: &impl IsA<gtk::Widget>, page_name: Option<&str>) {
     playback.add(&transcode);
     playback.add(&resolution);
 
+    let passthrough = adw::SwitchRow::builder()
+        .title(gettext("Pass surround sound through"))
+        .subtitle(gettext(
+            "Send Dolby and DTS sound to the receiver as it is. The formats have to be enabled for the output in the sound settings of the system.",
+        ))
+        .build();
+    settings
+        .bind("audio-passthrough", &passthrough, "active")
+        .build();
+    playback.add(&passthrough);
+
     let ask_profile = adw::SwitchRow::builder()
         .title(gettext("Ask who is watching"))
         .subtitle(gettext(

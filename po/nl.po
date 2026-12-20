@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: girens\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 11:09+0100\n"
+"POT-Creation-Date: 2026-12-20 14:12+0100\n"
 "PO-Revision-Date: 2024-05-11 15:00+0000\n"
 "Last-Translator: Philip Goto <philip.goto@gmail.com>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/girens/girens/nl/"
@@ -23,7 +23,7 @@ msgstr ""
 msgid "Girens"
 msgstr ""
 
-#: data/nl.g4d.Girens.desktop.in:3 src/window/mod.rs:840
+#: data/nl.g4d.Girens.desktop.in:3 src/window/mod.rs:843
 msgid "Play the movies, shows and music of your Plex or Ister server"
 msgstr "Speel de films, series en muziek van je Plex- of Ister-server af"
 
@@ -251,7 +251,7 @@ msgstr "Hoofdmenu"
 msgid "Try again"
 msgstr "Opnieuw proberen"
 
-#: data/ui/main_window.blp:195 src/views/preferences.rs:111
+#: data/ui/main_window.blp:195 src/views/preferences.rs:122
 msgid "Preferences"
 msgstr "Voorkeuren"
 
@@ -269,6 +269,7 @@ msgid "Play queue"
 msgstr "Wachtrij"
 
 #: data/ui/media_box_music.blp:152 data/ui/media_box_video_bottom.blp:92
+#: src/views/media_box.rs:522
 msgid "Volume"
 msgstr "Volume"
 
@@ -650,31 +651,31 @@ msgstr "Geen afspeellijsten"
 msgid "Retry"
 msgstr "Opnieuw proberen"
 
-#: src/player/mod.rs:522 src/player/mod.rs:599
+#: src/player/mod.rs:536 src/player/mod.rs:613
 msgid "Nothing to play"
 msgstr "Er is niets om af te spelen"
 
-#: src/player/mod.rs:533
+#: src/player/mod.rs:547
 msgid "Could not create a play queue"
 msgstr "De wachtrij kon niet worden aangemaakt"
 
-#: src/player/mod.rs:575
+#: src/player/mod.rs:589
 msgid "Plays next"
 msgstr "Wordt hierna afgespeeld"
 
-#: src/player/mod.rs:577 src/views/remote.rs:923
+#: src/player/mod.rs:591 src/views/remote.rs:923
 msgid "Added to the play queue"
 msgstr "Toegevoegd aan de wachtrij"
 
-#: src/player/mod.rs:581 src/views/remote.rs:925
+#: src/player/mod.rs:595 src/views/remote.rs:925
 msgid "Could not add to the play queue"
 msgstr "Kon niet aan de wachtrij toevoegen"
 
-#: src/player/mod.rs:918
+#: src/player/mod.rs:941
 msgid "Could not shuffle the play queue"
 msgstr "De wachtrij kon niet worden geschud"
 
-#: src/player/mod.rs:1240 src/player/mod.rs:1616
+#: src/player/mod.rs:1304 src/player/mod.rs:1694
 msgid "Could not start playback"
 msgstr "Het afspelen kon niet worden gestart"
 
@@ -919,6 +920,10 @@ msgstr "Op dit adres antwoordt geen Ister-server"
 msgid "Looking up the server…"
 msgstr "Server opzoeken…"
 
+#: src/views/media_box.rs:520
+msgid "The receiver sets the volume while the sound is passed through"
+msgstr "De receiver bepaalt het volume zolang het geluid wordt doorgegeven"
+
 #. A star says nothing to someone who cannot see it.
 #: src/views/music_popover_menu.rs:92
 #, rust-format
@@ -1028,10 +1033,23 @@ msgid "Playback"
 msgstr "Afspelen"
 
 #: src/views/preferences.rs:91
+msgid "Pass surround sound through"
+msgstr "Surroundgeluid doorgeven"
+
+#: src/views/preferences.rs:93
+msgid ""
+"Send Dolby and DTS sound to the receiver as it is. The formats have to be "
+"enabled for the output in the sound settings of the system."
+msgstr ""
+"Dolby- en DTS-geluid ongewijzigd naar de receiver sturen. De formaten "
+"moeten voor de uitvoer zijn aangezet in de geluidsinstellingen van het "
+"systeem."
+
+#: src/views/preferences.rs:102
 msgid "Ask who is watching"
 msgstr "Vragen wie er kijkt"
 
-#: src/views/preferences.rs:93
+#: src/views/preferences.rs:104
 msgid ""
 "Choose the profile of the Plex Home at every start, instead of continuing as "
 "the one used last."
@@ -1039,11 +1057,11 @@ msgstr ""
 "Kies bij elke start het profiel van de Plex Home, in plaats van verder te "
 "gaan als het laatst gebruikte."
 
-#: src/views/preferences.rs:100
+#: src/views/preferences.rs:111
 msgid "Profiles"
 msgstr "Profielen"
 
-#: src/views/preferences.rs:105
+#: src/views/preferences.rs:116
 msgid "General"
 msgstr "Algemeen"
 
@@ -1515,11 +1533,11 @@ msgid "This item is on a server that is not in use"
 msgstr "Dit item staat op een server die niet in gebruik is"
 
 #. Translators put their names here.
-#: src/window/mod.rs:845
+#: src/window/mod.rs:848
 msgid "translator-credits"
 msgstr ""
 
-#: src/window/mod.rs:848
+#: src/window/mod.rs:851
 msgid "Help with translating"
 msgstr "Help mee vertalen"
 
@@ -1527,7 +1545,7 @@ msgstr "Help mee vertalen"
 #. / browser, with a way to get to that page again and to give up. With
 #. / a `code`, that can be typed at plex.tv/link on another device
 #. / instead.
-#: src/window/mod.rs:881
+#: src/window/mod.rs:884
 msgid "Waiting for you to sign in in the browser…"
 msgstr "Wachten tot je bent aangemeld in de browser…"
 

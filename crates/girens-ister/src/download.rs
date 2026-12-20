@@ -160,7 +160,7 @@ impl IsterServer {
     ) -> Result<()> {
         // A list does not tell what the file holds.
         let item = self.item(item.rating_key).await?;
-        let master = Url::parse(&self.stream_address(&item, !converted)?)?;
+        let master = Url::parse(&self.stream_address(&item, !converted, false)?)?;
         tokio::fs::create_dir_all(dir).await.map_err(io(dir))?;
 
         let (local_master, lists) = localise_master(&self.fetch_text(&master).await?, &master)?;

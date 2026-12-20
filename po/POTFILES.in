@@ -38,6 +38,7 @@ src/views/cover_box.rs
 src/views/downloads_view.rs
 src/views/loading_view.rs
 src/views/login_view.rs
+src/views/media_box.rs
 src/views/music_popover_menu.rs
 src/views/photo_view.rs
 src/views/player_view.rs

@@ -103,6 +103,9 @@ pub enum Event {
     /// Whether this player plays along with another one, which then
     /// decides what plays and where it is.
     Following(bool),
+    /// Whether the sound goes to the receiver as it is in the file. The
+    /// volume is the receiver's then; the one here changes nothing.
+    PassedThrough(bool),
     /// Nothing is playing any more.
     Stopped,
 }
@@ -228,6 +231,10 @@ struct State {
     repeat_all: bool,
     speed: f64,
     muted: bool,
+    /// The formats mpv was last told to hand to the output as they are.
+    passthrough: String,
+    /// Whether the sound now goes out as it is in the file.
+    passed_through: bool,
     /// Whether this player plays along with another one.
     following: bool,
     /// What the speed is multiplied by to get in step with that one.
@@ -235,6 +242,12 @@ struct State {
 }
 
 impl State {
+    /// Whether sound that is passed on would come out right: a receiver
+    /// cannot be muted from here, nor play faster or slower.
+    fn may_pass_through(&self) -> bool {
+        !self.muted && !self.following && self.effective_speed() == 1.0
+    }
+
     /// The speed mpv plays at: what the user chose, or the normal one
     /// while playing along, and what gets that in step.
     fn effective_speed(&self) -> f64 {
@@ -359,6 +372,7 @@ impl Player {
             let Some(inner) = weak.upgrade() else { return };
             match key {
                 "volume-level" => inner.apply_volume(),
+                "audio-passthrough" => inner.apply_passthrough(),
                 "prefer-music-clips" => {
                     inner.state.borrow_mut().prefer_music_clips = settings.boolean(key)
                 }
@@ -675,6 +689,7 @@ impl Player {
             state.effective_speed()
         };
         self.inner.set_mpv("speed", speed);
+        self.inner.apply_passthrough();
     }
 
     /// What [`Player::steer`] last set.
@@ -858,9 +873,16 @@ impl Player {
         let changed = std::mem::replace(&mut self.inner.state.borrow_mut().speed, speed) != speed;
         let effective = self.inner.state.borrow().effective_speed();
         self.inner.set_mpv("speed", effective);
+        self.inner.apply_passthrough();
         if changed {
             self.inner.emit(Event::SpeedChanged(speed));
         }
+    }
+
+    /// Whether the sound goes to the receiver as it is, see
+    /// [`Event::PassedThrough`].
+    pub fn sound_passed_through(&self) -> bool {
+        self.inner.state.borrow().passed_through
     }
 
     pub fn is_muted(&self) -> bool {
@@ -870,6 +892,7 @@ impl Player {
     pub fn set_muted(&self, muted: bool) {
         self.inner.set_mpv("mute", muted);
         self.inner.state.borrow_mut().muted = muted;
+        self.inner.apply_passthrough();
     }
 
     /// Sets the volume in percent, right away in mpv and remembered in
@@ -1120,6 +1143,7 @@ impl Inner {
             state.effective_speed()
         };
         self.set_mpv("speed", speed);
+        self.apply_passthrough();
         self.emit(Event::Following(following));
     }
 
@@ -1133,6 +1157,46 @@ impl Inner {
 
     fn apply_volume(&self) {
         self.set_mpv("volume", i64::from(self.settings.int("volume-level")));
+    }
+
+    /// Has mpv hand surround sound to the output as it is in the file, for
+    /// a receiver to decode, or decode it itself. mpv still decodes what
+    /// the output does not take.
+    fn apply_passthrough(&self) {
+        let enabled = self.settings.boolean("audio-passthrough")
+            && self.state.borrow().may_pass_through();
+        self.set_passthrough(passthrough_formats(enabled));
+    }
+
+    /// Sets the formats mpv hands to the output as they are.
+    fn set_passthrough(&self, formats: &str) {
+        let Some(mpv) = self.mpv.get() else { return };
+        // mpv starts the sound anew for this, which is heard.
+        if self.state.borrow().passthrough == formats {
+            return;
+        }
+        self.state.borrow_mut().passthrough = formats.to_owned();
+        // mpv only tells in its log that the output refused a format.
+        request_log(mpv, if formats.is_empty() { c"no" } else { c"v" });
+        // Only a sound server knows what the receiver takes. ALSA, which mpv
+        // tries after those, plays the undecoded sound on whatever it opens.
+        self.set_mpv("ao", if formats.is_empty() { "" } else { "pipewire,pulse" });
+        self.set_mpv("audio-spdif", formats);
+    }
+
+    /// The output did not take the sound as it is. mpv goes on to decode it
+    /// but then waits forever for sound that does not come; setting the
+    /// formats again gets it going. What was refused is left out until the
+    /// next item, so that another track can still be passed on.
+    fn on_passthrough_refused(&self) {
+        let Some(mpv) = self.mpv.get() else { return };
+        let formats = self.state.borrow().passthrough.clone();
+        let codec = mpv
+            .get_property::<String>("current-tracks/audio/codec")
+            .unwrap_or_default();
+        let left = without_refused(&formats, &codec);
+        log::info!("The output does not take {codec} as it is; passing on: {left:?}");
+        self.set_passthrough(&left);
     }
 
     /// The id of the queue and of the entry that is playing, when something
@@ -1313,6 +1377,7 @@ impl Inner {
                         .string("transcode-media-to-resolution")
                         .to_string(),
                 ),
+                keep_surround: self.settings.boolean("audio-passthrough"),
             };
             let loading = loading.clone();
             runtime::run(async move { server.open_stream(&loading, &options).await })
@@ -1382,6 +1447,8 @@ impl Inner {
         };
         self.set_mpv("speed", speed);
         self.set_mpv("mute", muted);
+        // Every item tries again what the output refused for the last one.
+        self.apply_passthrough();
         // Stay paused until mpv is ready and the start position is set.
         self.set_pause(true);
         mpv.command("loadfile", &[url.as_str(), "replace"])
@@ -1409,10 +1476,21 @@ impl Inner {
                     ("track-list/count", PropertyData::Int64(count)) if count > 0 => {
                         self.on_tracks_available()
                     }
+                    ("audio-out-params/format", format) => {
+                        let passed = matches!(format, PropertyData::Str(format) if format.starts_with("spdif"));
+                        if std::mem::replace(&mut self.state.borrow_mut().passed_through, passed) != passed {
+                            self.emit(Event::PassedThrough(passed));
+                        }
+                    }
                     _ => {}
                 },
                 Ok(MpvEvent::PlaybackRestart) => self.on_playback_restart(),
                 Ok(MpvEvent::EndFile(_)) => self.on_end_file(false),
+                Ok(MpvEvent::LogMessage { prefix: "cplayer", text, .. })
+                    if text.trim_end() == PASSTHROUGH_REFUSED =>
+                {
+                    self.on_passthrough_refused()
+                }
                 Ok(_) => {}
                 // A file that ends because of an error comes as that error,
                 // not as an end.
@@ -1702,6 +1780,51 @@ fn segment_at(segments: &[Segment], time: f64) -> Option<Segment> {
         .find(|segment| (segment.start..segment.end).contains(&time))
 }
 
+/// The formats mpv leaves for a receiver to decode. Lossless DTS goes whole
+/// (`dts-hd`); a receiver that only knows the core plays that part of it.
+const PASSTHROUGH_FORMATS: &str = "ac3,eac3,dts-hd,truehd";
+
+/// The value of mpv's `audio-spdif` for the setting.
+fn passthrough_formats(enabled: bool) -> &'static str {
+    if enabled {
+        PASSTHROUGH_FORMATS
+    } else {
+        ""
+    }
+}
+
+/// What mpv 0.42 logs, at its verbose level, when the output refused the
+/// sound as it is and it starts decoding instead.
+const PASSTHROUGH_REFUSED: &str = "Falling back to PCM output.";
+
+/// The formats still to pass on after the output refused the track with
+/// `codec` (as mpv names it). Refused lossless DTS is tried once more as its
+/// core, which older receivers and optical outputs do take. Never the same
+/// as `formats`: mpv only starts again on a change.
+fn without_refused(formats: &str, codec: &str) -> String {
+    let mut left: Vec<&str> = formats.split(',').filter(|format| !format.is_empty()).collect();
+    match left.iter_mut().find(|format| **format == "dts-hd") {
+        Some(lossless) if codec == "dts" => *lossless = "dts",
+        _ => left.retain(|format| *format != codec),
+    }
+    let left = left.join(",");
+    if left == formats {
+        String::new()
+    } else {
+        left
+    }
+}
+
+/// Has mpv send its log from `level` on as events; `no` ends that.
+fn request_log(mpv: &Mpv, level: &std::ffi::CStr) {
+    // SAFETY: the handle is valid for as long as `mpv` is borrowed, and
+    // `level` is a C string that mpv copies.
+    let code = unsafe { libmpv2_sys::mpv_request_log_messages(mpv.ctx.as_ptr(), level.as_ptr()) };
+    if code < 0 {
+        log::warn!("Could not ask mpv for its log: error {code}");
+    }
+}
+
 /// Creates the mpv core and makes it wake the main loop for its events.
 fn create_mpv() -> Result<Mpv, libmpv2::Error> {
     let mut mpv = Mpv::with_initializer(|init| {
@@ -1726,6 +1849,7 @@ fn create_mpv() -> Result<Mpv, libmpv2::Error> {
     mpv.observe_property("pause", Format::Flag, 2)?;
     mpv.observe_property("eof-reached", Format::Flag, 3)?;
     mpv.observe_property("track-list/count", Format::Int64, 4)?;
+    mpv.observe_property("audio-out-params/format", Format::String, 5)?;
 
     let pending = Arc::new(AtomicBool::new(false));
     mpv.set_wakeup_callback(move || {
@@ -1750,6 +1874,24 @@ pub const CONTROLS_HIDE_DELAY: Duration = Duration::from_secs(3);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn surround_sound_is_passed_on_only_when_asked() {
+        assert_eq!(passthrough_formats(false), "");
+        assert_eq!(passthrough_formats(true), "ac3,eac3,dts-hd,truehd");
+    }
+
+    #[test]
+    fn a_refused_format_is_left_out_and_lossless_dts_tried_as_its_core() {
+        let all = PASSTHROUGH_FORMATS;
+        assert_eq!(without_refused(all, "truehd"), "ac3,eac3,dts-hd");
+        assert_eq!(without_refused(all, "eac3"), "ac3,dts-hd,truehd");
+        assert_eq!(without_refused(all, "dts"), "ac3,eac3,dts,truehd");
+        assert_eq!(without_refused("ac3,eac3,dts,truehd", "dts"), "ac3,eac3,truehd");
+        // mpv has to see a change, also for a codec that is not in the list.
+        assert_eq!(without_refused(all, "aac"), "");
+        assert_eq!(without_refused("ac3", "ac3"), "");
+    }
 
     #[test]
     fn a_finished_item_is_followed_by_the_next_until_the_queue_ends() {

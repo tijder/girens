@@ -325,6 +325,7 @@ async fn playback_urls_and_timeline() {
         session: "session-1".into(),
         video_resolution: Some("1280x720".into()),
         offset: 90,
+        keep_surround: false,
     };
     let stream = server.transcode_url(&episode, &request);
     assert_eq!(stream.path(), "/video/:/transcode/universal/start.mpd");
@@ -345,6 +346,33 @@ async fn playback_urls_and_timeline() {
         .and(query_param("protocol", "dash"))
         .and(query_param("subtitles", "burn"))
         .and(header("x-plex-platform", "Chrome"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw("{}", "application/json"))
+        .expect(1)
+        .mount(&mock)
+        .await;
+    server.transcode_decision(&episode, &request).await.unwrap();
+    assert!(pairs.iter().any(|(k, v)| k == "X-Plex-Platform" && v == "Chrome"));
+    assert!(!pairs.iter().any(|(k, _)| k == "X-Plex-Client-Profile-Extra"));
+
+    // Sound for a receiver: a profile of our own, in which the transcoder
+    // leaves Dolby and DTS as they are, for the decision and the stream.
+    let request = TranscodeRequest {
+        session: "session-2".into(),
+        keep_surround: true,
+        ..request
+    };
+    let stream = server.transcode_url(&episode, &request);
+    let pairs: Vec<_> = stream.query_pairs().collect();
+    assert!(pairs.iter().any(|(k, v)| k == "X-Plex-Platform" && v == "Generic"));
+    assert!(pairs.iter().any(|(k, v)| k == "X-Plex-Client-Profile-Name" && v == "Generic"));
+    let extra = "add-transcode-target(type=videoProfile&context=streaming&protocol=dash\
+                 &container=mp4&videoCodec=h264&audioCodec=eac3,ac3,dca,truehd,aac)";
+    assert!(pairs.iter().any(|(k, v)| k == "X-Plex-Client-Profile-Extra" && v == extra));
+    Mock::given(method("GET"))
+        .and(path("/video/:/transcode/universal/decision"))
+        .and(query_param("session", "session-2"))
+        .and(query_param("X-Plex-Client-Profile-Extra", extra))
+        .and(header("x-plex-platform", "Generic"))
         .respond_with(ResponseTemplate::new(200).set_body_raw("{}", "application/json"))
         .expect(1)
         .mount(&mock)
@@ -376,6 +404,7 @@ async fn an_invalid_resolution_is_left_out() {
         session: "s".into(),
         video_resolution: Some("original".into()),
         offset: 0,
+        keep_surround: false,
     };
     let url = server.transcode_url(&episode, &request);
     assert!(!url.query_pairs().any(|(name, _)| name == "videoResolution"));

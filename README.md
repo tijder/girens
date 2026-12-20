@@ -12,6 +12,14 @@ An Ister server is signed in to by its address; the browser opens the page of it
 
 Titles and descriptions of an Ister server are shown in the language of your desktop. What the server does not have in that language, such as the title of an episode that was never translated, is shown in English.
 
+## Surround sound for a receiver
+
+Girens decodes Dolby and DTS sound itself and plays it over as many speakers as the output of your system is set up for. With "Pass surround sound through" in the preferences it hands that sound to the output as it is in the file instead, for a receiver or soundbar to decode: Dolby Digital, Dolby Digital Plus, Dolby TrueHD, DTS and DTS-HD, and the Dolby Atmos and DTS:X they carry. A stream the server converts keeps that sound as well; with an Ister server that takes one that knows the `copyAudio` option.
+
+The sound server only lets through the formats that are enabled for the output. In `pavucontrol` that is under Output Devices, Advanced: tick what your receiver decodes. What the output does not take, Girens decodes after all; lossless DTS is first tried as plain DTS, which older receivers and optical outputs do take.
+
+While sound is passed through, the receiver sets the volume. Muting, another playback speed and playing along with someone else make Girens decode the sound itself for as long as they last.
+
 ## Why this app
 
 Plex has a website and players of its own, and Ister has a web player. Girens adds what those lack on a Linux desktop or phone: a layout that adapts to a small screen, copies to watch without a connection, and an interface that fits in with GNOME (GTK 4 and libadwaita).

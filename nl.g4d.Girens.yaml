@@ -41,6 +41,8 @@ modules:
       - --disable-avdevice
       - --disable-encoders
       - --disable-muxers
+      # What mpv wraps surround sound in to pass it on to a receiver.
+      - --enable-muxer=spdif
       - --enable-gnutls
       # The DASH streams of the Plex transcoder.
       - --enable-libxml2

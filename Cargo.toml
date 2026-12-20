@@ -3,7 +3,7 @@ members = [".", "crates/girens-ister", "crates/girens-model", "crates/girens-ple
 resolver = "2"
 
 [workspace.package]
-version = "3.0.0"
+version = "3.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://gitlab.gnome.org/tijder/girens"
@@ -25,6 +25,7 @@ glib = { version = "0.22", features = ["log"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_6"] }
 gettext-rs = { version = "0.9", features = ["gettext-system"] }
 libmpv2 = { version = "7", features = ["render"] }
+libmpv2-sys = "4"
 libloading = "0.9"
 log = "0.4"
 libsecret = "0.9"

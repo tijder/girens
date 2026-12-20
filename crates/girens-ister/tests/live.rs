@@ -101,7 +101,7 @@ async fn browse_a_real_server() {
                 assert!(every_album.len() >= albums.len());
                 let track = server.item(tracks[0].rating_key).await.unwrap();
                 println!("  {} by {:?} on {:?}: {}", track.title, track.grandparent_title, track.parent_title,
-                    server.stream_url(&track, true).unwrap().split("token=").next().unwrap());
+                    server.stream_url(&track, true, false).unwrap().split("token=").next().unwrap());
             }
             _ => {
                 let part = item.parts().next().unwrap();
@@ -122,7 +122,7 @@ async fn browse_a_real_server() {
             let queue = server.create_play_queue(&book, Some(&chapters[1]), false).await.unwrap();
             let index = queue.selected_index().unwrap();
             assert_eq!(queue.items[index].rating_key, chapters[1].rating_key);
-            let master = reqwest::get(server.stream_url(&chapter, true).unwrap()).await.unwrap();
+            let master = reqwest::get(server.stream_url(&chapter, true, false).unwrap()).await.unwrap();
             assert!(master.status().is_success());
         }
     }
@@ -141,7 +141,7 @@ async fn browse_a_real_server() {
                 let queue = server.create_play_queue(&podcast, Some(first), false).await.unwrap();
                 let index = queue.selected_index().unwrap();
                 assert_eq!(queue.items[index].rating_key, first.rating_key);
-                let master = reqwest::get(server.stream_url(&episode, true).unwrap()).await.unwrap();
+                let master = reqwest::get(server.stream_url(&episode, true, false).unwrap()).await.unwrap();
                 assert!(master.status().is_success(), "{}", master.status());
             }
         }
@@ -168,7 +168,7 @@ async fn play_and_mark_on_a_real_server() {
     let playing = &queue.items[queue.selected_index().unwrap_or(0)];
     assert_eq!(playing.rating_key, movie.rating_key);
     let loaded = server.item(movie.rating_key).await.unwrap();
-    let url = server.stream_url(&loaded, true).unwrap();
+    let url = server.stream_url(&loaded, true, false).unwrap();
     let master = reqwest::get(&url).await.unwrap();
     assert!(master.status().is_success(), "{}", master.status());
     assert!(master.text().await.unwrap().starts_with("#EXTM3U"));

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: girens\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 11:09+0100\n"
+"POT-Creation-Date: 2026-12-20 14:12+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Girens"
 msgstr ""
 
-#: data/nl.g4d.Girens.desktop.in:3 src/window/mod.rs:840
+#: data/nl.g4d.Girens.desktop.in:3 src/window/mod.rs:843
 msgid "Play the movies, shows and music of your Plex or Ister server"
 msgstr ""
 
@@ -245,7 +245,7 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-#: data/ui/main_window.blp:195 src/views/preferences.rs:111
+#: data/ui/main_window.blp:195 src/views/preferences.rs:122
 msgid "Preferences"
 msgstr ""
 
@@ -263,6 +263,7 @@ msgid "Play queue"
 msgstr ""
 
 #: data/ui/media_box_music.blp:152 data/ui/media_box_video_bottom.blp:92
+#: src/views/media_box.rs:522
 msgid "Volume"
 msgstr ""
 
@@ -641,31 +642,31 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
-#: src/player/mod.rs:522 src/player/mod.rs:599
+#: src/player/mod.rs:536 src/player/mod.rs:613
 msgid "Nothing to play"
 msgstr ""
 
-#: src/player/mod.rs:533
+#: src/player/mod.rs:547
 msgid "Could not create a play queue"
 msgstr ""
 
-#: src/player/mod.rs:575
+#: src/player/mod.rs:589
 msgid "Plays next"
 msgstr ""
 
-#: src/player/mod.rs:577 src/views/remote.rs:923
+#: src/player/mod.rs:591 src/views/remote.rs:923
 msgid "Added to the play queue"
 msgstr ""
 
-#: src/player/mod.rs:581 src/views/remote.rs:925
+#: src/player/mod.rs:595 src/views/remote.rs:925
 msgid "Could not add to the play queue"
 msgstr ""
 
-#: src/player/mod.rs:918
+#: src/player/mod.rs:941
 msgid "Could not shuffle the play queue"
 msgstr ""
 
-#: src/player/mod.rs:1240 src/player/mod.rs:1616
+#: src/player/mod.rs:1304 src/player/mod.rs:1694
 msgid "Could not start playback"
 msgstr ""
 
@@ -913,6 +914,10 @@ msgstr ""
 msgid "Looking up the server…"
 msgstr ""
 
+#: src/views/media_box.rs:520
+msgid "The receiver sets the volume while the sound is passed through"
+msgstr ""
+
 #. A star says nothing to someone who cannot see it.
 #: src/views/music_popover_menu.rs:92
 #, rust-format
@@ -1019,20 +1024,30 @@ msgid "Playback"
 msgstr ""
 
 #: src/views/preferences.rs:91
-msgid "Ask who is watching"
+msgid "Pass surround sound through"
 msgstr ""
 
 #: src/views/preferences.rs:93
+msgid ""
+"Send Dolby and DTS sound to the receiver as it is. The formats have to be "
+"enabled for the output in the sound settings of the system."
+msgstr ""
+
+#: src/views/preferences.rs:102
+msgid "Ask who is watching"
+msgstr ""
+
+#: src/views/preferences.rs:104
 msgid ""
 "Choose the profile of the Plex Home at every start, instead of continuing as "
 "the one used last."
 msgstr ""
 
-#: src/views/preferences.rs:100
+#: src/views/preferences.rs:111
 msgid "Profiles"
 msgstr ""
 
-#: src/views/preferences.rs:105
+#: src/views/preferences.rs:116
 msgid "General"
 msgstr ""
 
@@ -1490,11 +1505,11 @@ msgid "This item is on a server that is not in use"
 msgstr ""
 
 #. Translators put their names here.
-#: src/window/mod.rs:845
+#: src/window/mod.rs:848
 msgid "translator-credits"
 msgstr ""
 
-#: src/window/mod.rs:848
+#: src/window/mod.rs:851
 msgid "Help with translating"
 msgstr ""
 
@@ -1506,7 +1521,7 @@ msgstr ""
 
 #. / instead.
 
-#: src/window/mod.rs:881
+#: src/window/mod.rs:884
 msgid "Waiting for you to sign in in the browser…"
 msgstr ""
 

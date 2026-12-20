@@ -1173,9 +1173,10 @@ impl IsterServer {
     // Playing
 
     /// What mpv plays for `item`: the server's stream of the file as it is
-    /// (`direct`) or converted.
-    pub fn stream_url(&self, item: &Item, direct: bool) -> Result<String> {
-        let address = self.stream_address(item, direct)?;
+    /// (`direct`) or converted. With `keep_surround` a converted stream
+    /// still has the sound as it is in the file, for a receiver to decode.
+    pub fn stream_url(&self, item: &Item, direct: bool, keep_surround: bool) -> Result<String> {
+        let address = self.stream_address(item, direct, keep_surround)?;
         // What it was opened with is told to the server with the reports.
         let direct = address.contains("direct=true");
         if let Some(part) = item.parts().next() {
@@ -1195,15 +1196,27 @@ impl IsterServer {
     }
 
     /// The address of the stream of `item`, as it is or converted.
-    pub(crate) fn stream_address(&self, item: &Item, direct: bool) -> Result<String> {
+    pub(crate) fn stream_address(
+        &self,
+        item: &Item,
+        direct: bool,
+        keep_surround: bool,
+    ) -> Result<String> {
         let part = item
             .parts()
             .next()
             .ok_or(Error::NotFound(item.rating_key))?;
         let fits = carried_as_it_is(part);
         let direct = direct && fits;
+        // The stream of the file as it is has its sound untouched anyway. A
+        // server from before this could be asked ignores it.
+        let sound = if keep_surround && !direct {
+            "&copyAudio=true"
+        } else {
+            ""
+        };
         Ok(format!(
-            "{}/master.m3u8?direct={direct}&transcode={}&subtitleFormat=SRT&token={}",
+            "{}/master.m3u8?direct={direct}&transcode={}&subtitleFormat=SRT{sound}&token={}",
             part.key,
             !direct,
             self.stream_token()

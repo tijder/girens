@@ -30,6 +30,9 @@ pub struct StreamOptions {
     pub direct: bool,
     /// What to convert to, as `<width>x<height>`.
     pub resolution: Option<String>,
+    /// Have a converted stream keep Dolby and DTS sound as it is in the
+    /// file, for a receiver to decode.
+    pub keep_surround: bool,
 }
 
 /// A stream the server opened for an item.
@@ -304,6 +307,7 @@ impl Server {
                     session: new_session(),
                     video_resolution: options.resolution.clone(),
                     offset: 0,
+                    keep_surround: options.keep_surround,
                 };
                 if let Err(err) = server.transcode_decision(item, &request).await {
                     log::warn!("The server did not accept the transcode request: {err}");
@@ -317,7 +321,7 @@ impl Server {
             }
             // The server converts by itself, without a session to look after.
             Server::Ister(server) => Ok(Opened {
-                url: server.stream_url(item, options.direct)?,
+                url: server.stream_url(item, options.direct, options.keep_surround)?,
                 session: None,
                 subtitle_delay: girens_ister::SUBTITLE_DELAY,
                 segmented: true,
@@ -335,6 +339,8 @@ impl Server {
                         session: new_session(),
                         video_resolution: Some(resolution.to_owned()),
                         offset: 0,
+                        // A copy is also for where there is no receiver.
+                        keep_surround: false,
                     };
                     Ok(Download {
                         url: server.transcode_download_url(item, &request).to_string(),

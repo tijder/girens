@@ -649,7 +649,7 @@ dependencies = [
 
 [[package]]
 name = "girens"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "gettext-rs",
  "girens-ister",
@@ -660,6 +660,7 @@ dependencies = [
  "libadwaita",
  "libloading",
  "libmpv2",
+ "libmpv2-sys",
  "libsecret",
  "log",
  "mpris-server",
@@ -673,7 +674,7 @@ dependencies = [
 
 [[package]]
 name = "girens-ister"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
@@ -693,7 +694,7 @@ dependencies = [
 
 [[package]]
 name = "girens-model"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "reqwest",
  "serde",
@@ -705,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "girens-plex"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "girens-model",
  "reqwest",
@@ -719,7 +720,7 @@ dependencies = [
 
 [[package]]
 name = "girens-sp"
-version = "3.0.0"
+version = "3.1.0"
 dependencies = [
  "serde_json",
  "zbus",

@@ -10,6 +10,17 @@ use crate::{PlexServer, Result};
 /// The client profile the transcoder uses for streams played by Girens.
 const TRANSCODE_PLATFORM: &str = "Chrome";
 
+/// A client profile with nothing in it. The one of [`TRANSCODE_PLATFORM`]
+/// turns all sound into stereo AAC whatever is asked on top of it; this one
+/// only knows [`SURROUND_TARGET`].
+const SURROUND_PLATFORM: &str = "Generic";
+
+/// What the transcoder may make with [`SURROUND_PLATFORM`]: the same DASH
+/// stream, with Dolby and DTS sound left as it is in the file. Other sound
+/// becomes AAC, with its channels kept.
+const SURROUND_TARGET: &str = "add-transcode-target(type=videoProfile&context=streaming\
+&protocol=dash&container=mp4&videoCodec=h264&audioCodec=eac3,ac3,dca,truehd,aac)";
+
 /// What to ask the transcoder for.
 #[derive(Debug, Clone)]
 pub struct TranscodeRequest {
@@ -19,6 +30,32 @@ pub struct TranscodeRequest {
     pub video_resolution: Option<String>,
     /// Start position in seconds.
     pub offset: u64,
+    /// Leave Dolby and DTS sound as it is in the file, for a receiver to
+    /// decode, where the transcoder would otherwise make stereo of it.
+    pub keep_surround: bool,
+}
+
+impl TranscodeRequest {
+    /// The client profile to ask the transcoder with.
+    fn platform(&self, item: &Item) -> &'static str {
+        if self.keep_surround && !item.kind.is_audio() {
+            SURROUND_PLATFORM
+        } else {
+            TRANSCODE_PLATFORM
+        }
+    }
+
+    /// The parameters that select that profile. mpv opens the stream
+    /// without our headers, so the decision and the stream both carry them.
+    fn profile(&self, item: &Item) -> Vec<(&'static str, &'static str)> {
+        let platform = self.platform(item);
+        let mut params = vec![("X-Plex-Platform", platform)];
+        if platform == SURROUND_PLATFORM {
+            params.push(("X-Plex-Client-Profile-Name", platform));
+            params.push(("X-Plex-Client-Profile-Extra", SURROUND_TARGET));
+        }
+        params
+    }
 }
 
 pub use girens_model::PlaybackState;
@@ -69,8 +106,8 @@ impl PlexServer {
             ("subtitleSize", "100"),
             ("copyts", "1"),
             ("audioBoost", "100"),
-            ("X-Plex-Platform", TRANSCODE_PLATFORM),
         ];
+        params.extend(request.profile(item));
         if let Some(resolution) = valid_resolution(request.video_resolution.as_deref()) {
             params.push(("videoResolution", resolution));
         }
@@ -80,7 +117,7 @@ impl PlexServer {
         // parameter counts there; the decision has to be made for the same
         // platform. With the default "Linux" header the server answers 400,
         // which the Python version silently ignored.
-        self.request_as_platform::<serde::de::IgnoredAny>(TRANSCODE_PLATFORM, &path, &params)
+        self.request_as_platform::<serde::de::IgnoredAny>(request.platform(item), &path, &params)
             .await
             .map(drop)
     }
@@ -96,9 +133,9 @@ impl PlexServer {
             ("fastSeek", "1"),
             ("copyts", "1"),
             ("offset", offset.as_str()),
-            ("X-Plex-Platform", TRANSCODE_PLATFORM),
             ("session", request.session.as_str()),
         ];
+        params.extend(request.profile(item));
         if let Some(resolution) = valid_resolution(request.video_resolution.as_deref()) {
             params.push(("videoResolution", resolution));
         }

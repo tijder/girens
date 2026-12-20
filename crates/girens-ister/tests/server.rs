@@ -429,15 +429,22 @@ async fn a_queue_is_made_played_and_reported() {
     let fits = !loaded
         .streams(StreamKind::Video)
         .any(|stream| stream.codec.as_deref() == Some("vp9"));
-    let url = server.stream_url(&loaded, true).unwrap();
+    let url = server.stream_url(&loaded, true, false).unwrap();
     assert!(url.contains(&format!(
         "/master.m3u8?direct={fits}&transcode={}&subtitleFormat=SRT&token=stream-token",
         !fits
     )));
     // A movie in HEVC plays as it is, or converted when asked.
     let movie = server.item("movie-any".into()).await.unwrap();
-    assert!(server.stream_url(&movie, true).unwrap().contains("direct=true&transcode=false"));
-    assert!(server.stream_url(&movie, false).unwrap().contains("direct=false&transcode=true"));
+    assert!(server.stream_url(&movie, true, false).unwrap().contains("direct=true&transcode=false"));
+    assert!(server.stream_url(&movie, false, false).unwrap().contains("direct=false&transcode=true"));
+    // Sound for a receiver stays as it is in the file, also when the video
+    // is converted; the stream of the file as it is needs no asking.
+    assert!(server
+        .stream_url(&movie, false, true)
+        .unwrap()
+        .contains("direct=false&transcode=true&subtitleFormat=SRT&copyAudio=true&token="));
+    assert!(!server.stream_url(&movie, true, true).unwrap().contains("copyAudio"));
     // So does older video, and a cover kept in the file does not count.
     let with_codecs = |codecs: &[&str]| {
         let mut movie = movie.clone();
@@ -448,7 +455,7 @@ async fn a_queue_is_made_played_and_reported() {
             codec: Some((*codec).to_owned()),
             ..video.clone()
         }));
-        server.stream_url(&movie, true).unwrap()
+        server.stream_url(&movie, true, false).unwrap()
     };
     assert!(with_codecs(&["mpeg2video"]).contains("direct=true"));
     assert!(with_codecs(&["mpeg4"]).contains("direct=false"));

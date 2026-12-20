@@ -753,6 +753,9 @@ impl PlexWindow {
             (Some("skip"), _) => player.skip_segment(),
             (Some("next"), _) => player.next(),
             (Some("pause"), _) => player.pause(),
+            (Some("mute"), _) => player.set_muted(!player.is_muted()),
+            // In percent: `speed 150`.
+            (Some("speed"), Some(percent)) => player.set_speed(percent as f64 / 100.0),
             (Some("resume"), _) => player.start_current(StartMode::Resume),
             (Some("queue"), _) => eprintln!(
                 "queue: {:?}",

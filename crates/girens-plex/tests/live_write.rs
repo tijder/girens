@@ -189,6 +189,7 @@ async fn play_queue_and_transcode_decision() {
         session: "girens-live-test".into(),
         video_resolution: Some("1280x720".into()),
         offset: 0,
+        keep_surround: false,
     };
     server.transcode_decision(&movie, &request).await.unwrap();
     println!("transcode decision ok");

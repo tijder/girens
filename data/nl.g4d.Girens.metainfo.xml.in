@@ -33,6 +33,23 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release date="2026-12-20" version="3.1.0">
+      <description translate="no">
+        <p>Girens can control other players, be controlled and, on an Ister server, play along with someone else.</p>
+        <ul>
+          <li>A button in the header bar lists what plays elsewhere and the other devices: control a player, continue here what plays there, or send what plays here to another device</li>
+          <li>"Play on another device…" in the menu of an item starts it elsewhere or adds it to the queue there</li>
+          <li>Girens itself can be controlled from other Plex and Ister apps while its window is open</li>
+          <li>With an Ister server: watch together in step with someone else, and preferences for your devices and for who may see and control what you play</li>
+          <li>Surround sound can go to a receiver as it is in the file, switched on in the preferences: Dolby Digital (Plus), Dolby TrueHD, DTS and DTS-HD, with their Dolby Atmos and DTS:X. A converted stream keeps that sound too</li>
+          <li>The page of a video opens at once, shows that it is loading, and asks there whether to resume or start over</li>
+          <li>The video is as large as the page allows and follows the size of the window</li>
+          <li>When the video cannot be drawn, the page says why instead of staying black</li>
+          <li>Fix Girens closing as soon as something was played on some systems</li>
+          <li>Update FFmpeg to version 9.1</li>
+        </ul>
+      </description>
+    </release>
     <release date="2026-11-20" version="3.0.0">
       <description translate="no">
         <p>Girens is rewritten in Rust. It starts faster, uses less memory and no longer needs Python.</p>

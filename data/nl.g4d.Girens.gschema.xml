@@ -34,6 +34,11 @@
         <summary>Play media direct from server instead of transcoding it</summary>
         <description></description>
     </key>
+    <key type="b" name="audio-passthrough">
+        <default>false</default>
+        <summary>Pass surround sound to the receiver as it is, instead of decoding it</summary>
+        <description></description>
+    </key>
     <key type="s" name="transcode-media-to-resolution">
         <default>"1920x1080"</default>
         <summary>Resolution to transcode media to</summary>
